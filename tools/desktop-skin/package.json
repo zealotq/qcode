@@ -1,0 +1,11 @@
+{
+  "name": "@zcode/desktop-qcode-skin",
+  "private": true,
+  "description": "ZCode Desktop App + QCode 皮肤注入壳",
+  "type": "commonjs",
+  "main": "main.js",
+  "productName": "ZCode",
+  "version": "4.2.0",
+  "zcodeProductFlavor": "production",
+  "homepage": "https://zcode.z.ai"
+}

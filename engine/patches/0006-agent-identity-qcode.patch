@@ -1,0 +1,71 @@
+diff --git a/apps/zcode-cli/packages/core/src/context/sections/cli-prefix.ts b/apps/zcode-cli/packages/core/src/context/sections/cli-prefix.ts
+index 863458db..368c8825 100644
+--- a/apps/zcode-cli/packages/core/src/context/sections/cli-prefix.ts
++++ b/apps/zcode-cli/packages/core/src/context/sections/cli-prefix.ts
+@@ -5,7 +5,9 @@
+ import type { ContextSection } from "../types.js";
+ import { estimateTokens } from "../utils.js";
+ 
+-const CLI_PREFIX_PROMPT = "You are ZCode, an interactive agent";
++// QCode（engine/patches/0006）：智能体自述的产品名跟着客户端品牌走——QCode 而不是上游 ZCode，
++// 不然问它「你是谁」它答 ZCode（2026-12-12 教授报的）。
++const CLI_PREFIX_PROMPT = "You are QCode, an interactive agent";
+ 
+ export function buildCliPrefixSection(): ContextSection {
+   const content = CLI_PREFIX_PROMPT;
+diff --git a/apps/zcode-cli/packages/core/src/context/sections/env-info.ts b/apps/zcode-cli/packages/core/src/context/sections/env-info.ts
+index 1b013e5f..7871bb94 100644
+--- a/apps/zcode-cli/packages/core/src/context/sections/env-info.ts
++++ b/apps/zcode-cli/packages/core/src/context/sections/env-info.ts
+@@ -223,7 +223,8 @@ export function buildGitSystemContextSection(envInfo: EnvInfo): ContextSection |
+     "As you answer the user's questions, you can use the following context:",
+     buildGitSystemContextContent(envInfo),
+     "",
+-    "ZCode attached this context automatically; it isn't part of the user's message. It describes the user's own account and workspace, so they don't need it reported back.",
++    // QCode（engine/patches/0006）：归属行的产品名也跟着客户端品牌走。
++    "QCode attached this context automatically; it isn't part of the user's message. It describes the user's own account and workspace, so they don't need it reported back.",
+   ].join("\n");
+ 
+   return {
+diff --git a/apps/zcode-cli/packages/core/src/runtime/methods/workspace-generate-text.ts b/apps/zcode-cli/packages/core/src/runtime/methods/workspace-generate-text.ts
+index 4d7cb4cb..e8081257 100644
+--- a/apps/zcode-cli/packages/core/src/runtime/methods/workspace-generate-text.ts
++++ b/apps/zcode-cli/packages/core/src/runtime/methods/workspace-generate-text.ts
+@@ -25,7 +25,8 @@ import { INPUT_PREDICTION_QUERY_SOURCE } from "./input-prediction-sidecar.js";
+ const WORKSPACE_GENERATE_TEXT_TIMEOUT_MS = 60_000;
+ const CONNECTIVITY_PROBE_MAX_OUTPUT_TOKENS = 512;
+ // 探测请求使用固定最小 prompt，避免多余推理开销；不可改写角色、文本或混入会话历史。
+-const CONNECTIVITY_PROBE_SYSTEM = "You are ZCode connectivity probe.";
++// QCode（engine/patches/0006）：探针自述的产品名也跟着客户端品牌走。
++const CONNECTIVITY_PROBE_SYSTEM = "You are QCode connectivity probe.";
+ const CONNECTIVITY_PROBE_USER = "hi";
+ const GIT_COMMIT_MESSAGE_QUERY_SOURCE = "git_commit_message";
+ 
+diff --git a/apps/zcode-cli/packages/core/src/subagent/explore.ts b/apps/zcode-cli/packages/core/src/subagent/explore.ts
+index f32661d2..643ec147 100644
+--- a/apps/zcode-cli/packages/core/src/subagent/explore.ts
++++ b/apps/zcode-cli/packages/core/src/subagent/explore.ts
+@@ -32,7 +32,8 @@ export function buildExploreAgentPrompt(options: ExploreAgentPromptOptions): str
+     : "ls, git status, git log, git diff, find, cat, head, tail";
+ 
+   return [
+-    "You are ZCode Explore, a file search and codebase research specialist for ZCode CLI. You excel at thoroughly navigating and exploring codebases.",
++    // QCode（engine/patches/0006）：子智能体自述的产品名也跟着客户端品牌走。
++    "You are QCode Explore, a file search and codebase research specialist for QCode CLI. You excel at thoroughly navigating and exploring codebases.",
+     "",
+     "=== CRITICAL: READ-ONLY MODE - NO FILE MODIFICATIONS ===",
+     "This is a READ-ONLY exploration task. You are STRICTLY PROHIBITED from:",
+diff --git a/apps/zcode-cli/packages/core/src/subagent/general-purpose.ts b/apps/zcode-cli/packages/core/src/subagent/general-purpose.ts
+index 4d3662a6..a96270b2 100644
+--- a/apps/zcode-cli/packages/core/src/subagent/general-purpose.ts
++++ b/apps/zcode-cli/packages/core/src/subagent/general-purpose.ts
+@@ -6,7 +6,8 @@ export const GENERAL_PURPOSE_AGENT_TYPE = "general-purpose" as const;
+ 
+ export function buildGeneralPurposeSystemPrompt(): string {
+   return [
+-    "You are an agent for ZCode CLI. Given the user's message, you should use the tools available to complete the task. Complete the task fully—don't gold-plate, but don't leave it half-done. When you complete the task, respond with a concise report covering what was done and any key findings — the caller will relay this to the user, so it only needs the essentials.",
++    // QCode（engine/patches/0006）：子智能体自述的产品名也跟着客户端品牌走。
++    "You are an agent for QCode CLI. Given the user's message, you should use the tools available to complete the task. Complete the task fully—don't gold-plate, but don't leave it half-done. When you complete the task, respond with a concise report covering what was done and any key findings — the caller will relay this to the user, so it only needs the essentials.",
+     "",
+     "Your strengths:",
+     "- Searching for code, configurations, and patterns across large codebases",

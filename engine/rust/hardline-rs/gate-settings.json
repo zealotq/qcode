@@ -1,0 +1,12 @@
+{
+  "budgets": {
+    "*": {
+      "max_times_original": 2,
+      "max_ms": 0.1
+    },
+    "refusalText": {
+      "max_times_original": 5,
+      "max_ms": 0.1
+    }
+  }
+}

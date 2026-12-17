@@ -1,0 +1,27 @@
+diff --git a/packages/services/src/runtime-tools/runtimeLoginShellEnvCapture.ts b/packages/services/src/runtime-tools/runtimeLoginShellEnvCapture.ts
+index 38f7d1b2..861e5ef4 100644
+--- a/packages/services/src/runtime-tools/runtimeLoginShellEnvCapture.ts
++++ b/packages/services/src/runtime-tools/runtimeLoginShellEnvCapture.ts
+@@ -1,7 +1,7 @@
+ import { execFileSync, spawn } from "node:child_process";
+ import type { ChildProcess } from "node:child_process";
+ import { accessSync, constants } from "node:fs";
+-import { prependPathEntries } from "./runtimeToolResolver.js";
++import { appendPathEntries, prependPathEntries } from "./runtimeToolResolver.js";
+ 
+ const LOGIN_ENV_CAPTURE_PREFIX = "__ZCODE_LOGIN_ENV_START__";
+ const LOGIN_ENV_CAPTURE_SUFFIX = "__ZCODE_LOGIN_ENV_END__";
+@@ -47,6 +47,13 @@ function resolveShellPathForLoginEnv(baseEnv: NodeJS.ProcessEnv): string | null
+ }
+ 
+ export function buildShellBootstrapPath(currentPath: string | undefined): string {
++  // QCode（engine/patches/0005）：安卓上引擎自带完整 PATH（files/bin:/system/bin:/system/xbin，
++  // 见 EngineEnv.kt），引导默认串不该抢在它前面——/bin（→/system/bin）里的破损 curl 会遮住
++  // files/bin 的好 curl（系统 libcrypto 缺 EVP_MD_CTX_create）。安卓把引导串降级成兜底
++  // （追加在引擎 PATH 之后），桌面/GUI 拉起的 login shell 捕获逻辑不变。
++  if (process.platform === "android") {
++    return appendPathEntries(currentPath, DEFAULT_POSIX_BOOTSTRAP_PATH.split(":"));
++  }
+   return prependPathEntries(currentPath, DEFAULT_POSIX_BOOTSTRAP_PATH.split(":"));
+ }
+ 

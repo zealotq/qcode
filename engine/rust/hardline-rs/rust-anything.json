@@ -1,0 +1,104 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "hardline.cjs",
+  "language": "ts",
+  "kind": "napi",
+  "crate_name": "hardline-rs",
+  "exports": [
+    {
+      "name": "refusalText",
+      "file": "hardline.cjs",
+      "line": 738,
+      "params": [
+        {
+          "name": "v",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "splitCommands",
+      "file": "hardline.cjs",
+      "line": 132,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "normalizeTarget",
+      "file": "hardline.cjs",
+      "line": 277,
+      "params": [
+        {
+          "name": "target",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "cwd",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "canonical",
+      "file": "hardline.cjs",
+      "line": 89,
+      "params": [
+        {
+          "name": "p",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "checkCommand",
+      "file": "hardline.cjs",
+      "line": 634,
+      "reason": "reads the environment (`process.env`): the recording would hold this machine's value"
+    },
+    {
+      "name": "isReadOnlyCommand",
+      "file": "hardline.cjs",
+      "line": 722,
+      "reason": "reads the environment (`process.env`): the recording would hold this machine's value"
+    }
+  ],
+  "messages": true
+}

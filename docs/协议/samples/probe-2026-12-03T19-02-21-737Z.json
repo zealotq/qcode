@@ -1,0 +1,1188 @@
+{
+  "hello": {
+    "kind": "hello",
+    "protocolVersion": 3,
+    "connectionId": "server-ws-049e071b-d920-4e25-9785-f5b2021bb298",
+    "clientMode": "desktop-continuous",
+    "deliveryProfile": "continuous",
+    "serverTime": 1796324518708,
+    "capabilities": {
+      "nativeDialogs": true,
+      "localTerminal": true,
+      "binaryFrames": false,
+      "compression": "none",
+      "workspaceHookReview": true,
+      "independentPlanState": true,
+      "genUiContext": true,
+      "workflowRunDeltas": true,
+      "pluginDiscovery": true,
+      "historyFirst": true,
+      "inputPrediction": true,
+      "residentRowsRange": true
+    },
+    "auth": {}
+  },
+  "project": {
+    "id": "ed2f77b5-aa2f-48a6-8cbe-3a8d3b48bd40",
+    "hostId": "remote:server:localhost",
+    "name": "home",
+    "nameOverridden": false,
+    "position": 0,
+    "pinned": false,
+    "deleted": false,
+    "createdAt": 1796323899777,
+    "updatedAt": 1796323899777,
+    "roots": [
+      {
+        "rootPath": "/data/user/0/com.tangzhuo.zcode/files/home",
+        "position": 0,
+        "isPrimary": true
+      }
+    ],
+    "primaryRootStatus": "available"
+  },
+  "sessionId": "sess_36d2d2bf-d93f-4297-914f-db1281bee99c",
+  "createAck": {
+    "memoryEnabled": false,
+    "commandId": "46418923-d642-40af-a510-7cc9ea8d1f59",
+    "status": "accepted",
+    "revisionAtDecision": 0,
+    "result": {
+      "type": "createSession",
+      "sessionId": "sess_36d2d2bf-d93f-4297-914f-db1281bee99c"
+    }
+  },
+  "subscribe": {
+    "ack": {
+      "subscriptionId": "sub-mx7x8lpa-0twlpd85-1",
+      "mode": "snapshot",
+      "logEpoch": "mx7x8lpa-0twlpd85",
+      "openTiming": {
+        "version": 1,
+        "initialFrameEncodeMs": 0,
+        "sessionRuntimeState": "warm",
+        "snapshotRowCount": 0,
+        "hostPrepareMs": 57,
+        "cliProcessState": "reused",
+        "providerRegistrySyncMs": 45,
+        "taskMetaReadMs": 11,
+        "cliRequestMs": 10
+      }
+    }
+  },
+  "ack": {
+    "memoryEnabled": false,
+    "commandId": "b3389b97-e036-494c-bb45-06636ac00f61",
+    "status": "accepted",
+    "revisionAtDecision": 0,
+    "result": {
+      "type": "inputAccepted",
+      "delivery": "startNow",
+      "inputId": "b3389b97-e036-494c-bb45-06636ac00f61"
+    }
+  },
+  "frames": [
+    {
+      "at": 1796324520072,
+      "frame": {
+        "wireVersion": 3,
+        "kind": "complete",
+        "deliveryKind": "initial",
+        "logicalFrameId": "sub-mx7x8lpa-0twlpd85-1-lf-1",
+        "logicalFrameOrdinal": 1,
+        "topic": "conversation/sess_36d2d2bf-d93f-4297-914f-db1281bee99c",
+        "subscriptionId": "sub-mx7x8lpa-0twlpd85-1",
+        "frame": {
+          "topic": "conversation/sess_36d2d2bf-d93f-4297-914f-db1281bee99c",
+          "subscriptionId": "sub-mx7x8lpa-0twlpd85-1",
+          "fromSeq": 0,
+          "toSeq": 0,
+          "sentAt": 1796324519137,
+          "payload": {
+            "kind": "snapshot",
+            "snapshot": {
+              "protocolVersion": 1,
+              "sessionId": "sess_36d2d2bf-d93f-4297-914f-db1281bee99c",
+              "logEpoch": "mx7x8lpa-0twlpd85",
+              "seq": 0,
+              "revision": 0,
+              "control": {
+                "phase": "draft",
+                "sessionEnded": false,
+                "canStop": false,
+                "stopState": "idle",
+                "stopTargetKind": "unknown",
+                "activeWorks": [],
+                "lastError": null,
+                "apiRetry": null
+              },
+              "availability": {
+                "fork": {
+                  "allowed": false,
+                  "reasonCode": "forkTargetNotStable"
+                },
+                "compact": {
+                  "allowed": false,
+                  "reasonCode": "idleCannotCompact"
+                },
+                "switchModelConfig": {
+                  "allowed": true
+                },
+                "setFollowupMode": {
+                  "allowed": true
+                },
+                "queueEdit": {
+                  "allowed": true
+                },
+                "sendQueuedNow": {
+                  "allowed": false,
+                  "reasonCode": "sendQueuedNowRequiresRunning"
+                },
+                "pauseGoal": {
+                  "allowed": false,
+                  "reasonCode": "noGoalToPause"
+                },
+                "resumeGoal": {
+                  "allowed": false,
+                  "reasonCode": "noGoalToResume"
+                },
+                "rewindFiles": {
+                  "allowed": true
+                }
+              },
+              "inputRouting": {
+                "mode": "startNow"
+              },
+              "meta": {
+                "title": "",
+                "titleSource": "default"
+              },
+              "config": {
+                "modelSelection": {
+                  "providerId": "p26-mock",
+                  "modelId": "mock-model",
+                  "options": {
+                    "reasoningLevel": "enabled"
+                  }
+                },
+                "provider": "p26-mock",
+                "model": "mock-model",
+                "thought": "enabled",
+                "thoughtLevels": [
+                  "disabled",
+                  "enabled"
+                ],
+                "followupMode": "queue",
+                "mode": "build",
+                "planEnabled": false
+              },
+              "modelTransition": null,
+              "usage": {
+                "contextWindow": null,
+                "cumulative": {
+                  "inputTokens": 0,
+                  "outputTokens": 0,
+                  "cacheReadTokens": 0,
+                  "cacheWriteTokens": 0
+                }
+              },
+              "queue": {
+                "items": [],
+                "autoDrain": true
+              },
+              "pendingInteractions": [],
+              "pendingCommands": [],
+              "backgroundWorks": [],
+              "completedActivityCount": 0,
+              "subagents": {
+                "revision": 0,
+                "childSessionIds": [],
+                "running": [],
+                "endedTotal": 0
+              },
+              "goal": null,
+              "plan": null,
+              "workspaceHookAdmission": null,
+              "rows": {
+                "window": [],
+                "totalCount": 0,
+                "firstRowId": null
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": 1796324521734,
+      "frame": {
+        "wireVersion": 3,
+        "kind": "complete",
+        "deliveryKind": "online",
+        "logicalFrameId": "sub-mx7x8lpa-0twlpd85-1-lf-2",
+        "logicalFrameOrdinal": 2,
+        "topic": "conversation/sess_36d2d2bf-d93f-4297-914f-db1281bee99c",
+        "subscriptionId": "sub-mx7x8lpa-0twlpd85-1",
+        "frame": {
+          "topic": "conversation/sess_36d2d2bf-d93f-4297-914f-db1281bee99c",
+          "subscriptionId": "sub-mx7x8lpa-0twlpd85-1",
+          "fromSeq": 0,
+          "toSeq": 2,
+          "sentAt": 1796324520799,
+          "payload": {
+            "kind": "deltas",
+            "deltas": [
+              {
+                "op": "state.updated",
+                "patch": {
+                  "revision": 1,
+                  "meta": {
+                    "title": "[tool] 请运行一下命令",
+                    "titleSource": "generated"
+                  },
+                  "pendingCommands": [
+                    {
+                      "commandId": "b3389b97-e036-494c-bb45-06636ac00f61",
+                      "clientId": "p26-probe-876284c3-4548-4505-8203-18d05907cc12",
+                      "type": "sendText",
+                      "state": "accepted",
+                      "at": 1796324520718
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "at": 1796324521980,
+      "frame": {
+        "wireVersion": 3,
+        "kind": "complete",
+        "deliveryKind": "online",
+        "logicalFrameId": "sub-mx7x8lpa-0twlpd85-1-lf-3",
+        "logicalFrameOrdinal": 3,
+        "topic": "conversation/sess_36d2d2bf-d93f-4297-914f-db1281bee99c",
+        "subscriptionId": "sub-mx7x8lpa-0twlpd85-1",
+        "frame": {
+          "topic": "conversation/sess_36d2d2bf-d93f-4297-914f-db1281bee99c",
+          "subscriptionId": "sub-mx7x8lpa-0twlpd85-1",
+          "fromSeq": 2,
+          "toSeq": 6,
+          "sentAt": 1796324521036,
+          "payload": {
+            "kind": "deltas",
+            "deltas": [
+              {
+                "op": "row.appended",
+                "row": {
+                  "rowId": 1,
+                  "turnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "entityId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "productTurnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "visibility": "visible",
+                  "createdAt": 1796324520823,
+                  "createdAtSeq": 3,
+                  "kind": "turnHeader",
+                  "origin": "userInput",
+                  "executionKind": "agent",
+                  "sourceCommandId": "b3389b97-e036-494c-bb45-06636ac00f61",
+                  "state": "running",
+                  "startedAt": 1796324520823
+                }
+              },
+              {
+                "op": "row.appended",
+                "row": {
+                  "rowId": 2,
+                  "turnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "entityId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "productTurnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "visibility": "visible",
+                  "createdAt": 1796324520823,
+                  "createdAtSeq": 3,
+                  "kind": "userInput",
+                  "inputOrigin": "desktop",
+                  "modelSelection": {
+                    "providerId": "p26-mock",
+                    "modelId": "mock-model",
+                    "options": {
+                      "reasoningLevel": "enabled"
+                    }
+                  },
+                  "mode": "build",
+                  "planEnabled": false,
+                  "text": "[tool] 请运行一下命令",
+                  "origin": "realUser",
+                  "sourceCommandId": "b3389b97-e036-494c-bb45-06636ac00f61",
+                  "rootSourceCommandId": "b3389b97-e036-494c-bb45-06636ac00f61",
+                  "clientId": "p26-probe-876284c3-4548-4505-8203-18d05907cc12"
+                }
+              },
+              {
+                "op": "state.updated",
+                "patch": {
+                  "control": {
+                    "phase": "running",
+                    "sessionEnded": false,
+                    "canStop": true,
+                    "stopState": "stoppable",
+                    "stopTargetKind": "assistant",
+                    "activeWorks": [
+                      {
+                        "kind": "primaryTurn",
+                        "foregroundExecutionId": "runtime_command_1",
+                        "sourceCommandId": "b3389b97-e036-494c-bb45-06636ac00f61",
+                        "startedAt": 1796324520823
+                      }
+                    ],
+                    "lastError": null,
+                    "apiRetry": null
+                  },
+                  "inputRouting": {
+                    "mode": "enqueue"
+                  },
+                  "pendingCommands": [],
+                  "activitySummaryDismissed": {
+                    "at": 1796324520823,
+                    "workIds": [],
+                    "subagentIds": [],
+                    "workflowRunIds": []
+                  }
+                }
+              },
+              {
+                "op": "row.upserted",
+                "row": {
+                  "rowId": 2,
+                  "turnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "entityId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "productTurnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "visibility": "visible",
+                  "createdAt": 1796324520823,
+                  "createdAtSeq": 3,
+                  "actions": {
+                    "canEdit": true,
+                    "editDisposition": "rewind"
+                  },
+                  "kind": "userInput",
+                  "inputOrigin": "desktop",
+                  "modelSelection": {
+                    "providerId": "p26-mock",
+                    "modelId": "mock-model",
+                    "options": {
+                      "reasoningLevel": "enabled"
+                    }
+                  },
+                  "mode": "build",
+                  "planEnabled": false,
+                  "text": "[tool] 请运行一下命令",
+                  "origin": "realUser",
+                  "sourceCommandId": "b3389b97-e036-494c-bb45-06636ac00f61",
+                  "rootSourceCommandId": "b3389b97-e036-494c-bb45-06636ac00f61",
+                  "clientId": "p26-probe-876284c3-4548-4505-8203-18d05907cc12"
+                }
+              },
+              {
+                "op": "state.updated",
+                "patch": {
+                  "revision": 2,
+                  "availability": {
+                    "fork": {
+                      "allowed": true
+                    },
+                    "compact": {
+                      "allowed": true
+                    },
+                    "switchModelConfig": {
+                      "allowed": true
+                    },
+                    "setFollowupMode": {
+                      "allowed": true
+                    },
+                    "queueEdit": {
+                      "allowed": true
+                    },
+                    "sendQueuedNow": {
+                      "allowed": true
+                    },
+                    "pauseGoal": {
+                      "allowed": false,
+                      "reasonCode": "noGoalToPause"
+                    },
+                    "resumeGoal": {
+                      "allowed": false,
+                      "reasonCode": "noGoalToResume"
+                    },
+                    "rewindFiles": {
+                      "allowed": false,
+                      "reasonCode": "fileRewindUnavailable"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "at": 1796324522382,
+      "frame": {
+        "wireVersion": 3,
+        "kind": "complete",
+        "deliveryKind": "online",
+        "logicalFrameId": "sub-mx7x8lpa-0twlpd85-1-lf-4",
+        "logicalFrameOrdinal": 4,
+        "topic": "conversation/sess_36d2d2bf-d93f-4297-914f-db1281bee99c",
+        "subscriptionId": "sub-mx7x8lpa-0twlpd85-1",
+        "frame": {
+          "topic": "conversation/sess_36d2d2bf-d93f-4297-914f-db1281bee99c",
+          "subscriptionId": "sub-mx7x8lpa-0twlpd85-1",
+          "fromSeq": 6,
+          "toSeq": 9,
+          "sentAt": 1796324521447,
+          "payload": {
+            "kind": "deltas",
+            "deltas": [
+              {
+                "op": "row.appended",
+                "row": {
+                  "rowId": 3,
+                  "turnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "entityId": "msg_mx7x8n23_2af44650-3474-4c0e-98bb-391e56e29818",
+                  "productTurnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "visibility": "visible",
+                  "createdAt": 1796324521416,
+                  "createdAtSeq": 8,
+                  "kind": "reasoning",
+                  "assistantResponseId": "msg_mx7x8n23_2af44650-3474-4c0e-98bb-391e56e29818",
+                  "text": "",
+                  "state": "streaming"
+                }
+              },
+              {
+                "op": "state.updated",
+                "patch": {
+                  "revision": 3
+                }
+              },
+              {
+                "op": "row.delta",
+                "rowId": 3,
+                "path": "text",
+                "append": "用户要运行一个命令，我来调用 Bash 工具。"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "at": 1796324522427,
+      "frame": {
+        "wireVersion": 3,
+        "kind": "complete",
+        "deliveryKind": "online",
+        "logicalFrameId": "sub-mx7x8lpa-0twlpd85-1-lf-5",
+        "logicalFrameOrdinal": 5,
+        "topic": "conversation/sess_36d2d2bf-d93f-4297-914f-db1281bee99c",
+        "subscriptionId": "sub-mx7x8lpa-0twlpd85-1",
+        "frame": {
+          "topic": "conversation/sess_36d2d2bf-d93f-4297-914f-db1281bee99c",
+          "subscriptionId": "sub-mx7x8lpa-0twlpd85-1",
+          "fromSeq": 9,
+          "toSeq": 11,
+          "sentAt": 1796324521487,
+          "payload": {
+            "kind": "deltas",
+            "deltas": [
+              {
+                "op": "row.upserted",
+                "row": {
+                  "rowId": 3,
+                  "turnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "entityId": "msg_mx7x8n23_2af44650-3474-4c0e-98bb-391e56e29818",
+                  "productTurnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "visibility": "visible",
+                  "createdAt": 1796324521416,
+                  "createdAtSeq": 8,
+                  "kind": "reasoning",
+                  "assistantResponseId": "msg_mx7x8n23_2af44650-3474-4c0e-98bb-391e56e29818",
+                  "text": "用户要运行一个命令，我来调用 Bash 工具。",
+                  "state": "complete"
+                }
+              },
+              {
+                "op": "state.updated",
+                "patch": {
+                  "revision": 4
+                }
+              },
+              {
+                "op": "row.appended",
+                "row": {
+                  "rowId": 4,
+                  "turnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "entityId": "call_mock_bash_1",
+                  "productTurnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "visibility": "visible",
+                  "createdAt": 1796324521458,
+                  "createdAtSeq": 11,
+                  "kind": "toolCall",
+                  "assistantResponseId": "msg_mx7x8n23_2af44650-3474-4c0e-98bb-391e56e29818",
+                  "toolCallId": "call_mock_bash_1",
+                  "toolName": "Bash",
+                  "status": "inputStreaming",
+                  "inputText": ""
+                }
+              },
+              {
+                "op": "state.updated",
+                "patch": {
+                  "revision": 5
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "at": 1796324522679,
+      "frame": {
+        "wireVersion": 3,
+        "kind": "complete",
+        "deliveryKind": "online",
+        "logicalFrameId": "sub-mx7x8lpa-0twlpd85-1-lf-6",
+        "logicalFrameOrdinal": 6,
+        "topic": "conversation/sess_36d2d2bf-d93f-4297-914f-db1281bee99c",
+        "subscriptionId": "sub-mx7x8lpa-0twlpd85-1",
+        "frame": {
+          "topic": "conversation/sess_36d2d2bf-d93f-4297-914f-db1281bee99c",
+          "subscriptionId": "sub-mx7x8lpa-0twlpd85-1",
+          "fromSeq": 11,
+          "toSeq": 22,
+          "sentAt": 1796324521744,
+          "payload": {
+            "kind": "deltas",
+            "deltas": [
+              {
+                "op": "row.upserted",
+                "row": {
+                  "rowId": 4,
+                  "turnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "entityId": "call_mock_bash_1",
+                  "productTurnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "visibility": "visible",
+                  "createdAt": 1796324521458,
+                  "createdAtSeq": 11,
+                  "kind": "toolCall",
+                  "assistantResponseId": "msg_mx7x8n23_2af44650-3474-4c0e-98bb-391e56e29818",
+                  "toolCallId": "call_mock_bash_1",
+                  "toolName": "Bash",
+                  "status": "inputStreaming",
+                  "inputText": "{\"command\":\"echo hello-from-android && pwd && uname -m\"}",
+                  "input": {
+                    "command": "echo hello-from-android && pwd && uname -m"
+                  }
+                }
+              },
+              {
+                "op": "state.updated",
+                "patch": {
+                  "revision": 6
+                }
+              },
+              {
+                "op": "row.upserted",
+                "row": {
+                  "rowId": 1,
+                  "turnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "entityId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "productTurnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "visibility": "visible",
+                  "createdAt": 1796324520823,
+                  "createdAtSeq": 3,
+                  "kind": "turnHeader",
+                  "origin": "userInput",
+                  "executionKind": "agent",
+                  "sourceCommandId": "b3389b97-e036-494c-bb45-06636ac00f61",
+                  "state": "running",
+                  "startedAt": 1796324520823,
+                  "outputTokens": 30
+                }
+              },
+              {
+                "op": "state.updated",
+                "patch": {
+                  "revision": 7,
+                  "usage": {
+                    "contextWindow": {
+                      "usedTokens": 150,
+                      "maxTokens": 1000000,
+                      "autoCompactThresholdTokens": null,
+                      "cache": {
+                        "inputTokens": 120,
+                        "cacheReadTokens": 0,
+                        "cacheWriteTokens": 0,
+                        "latestHitRate": 0,
+                        "hitRateRequestCount": 1,
+                        "totalInputTokens": 120,
+                        "totalCacheReadTokens": 0,
+                        "totalCacheWriteTokens": 0,
+                        "hitRate": 0
+                      },
+                      "breakdown": [
+                        {
+                          "source": "system_prompt",
+                          "chars": 5754
+                        },
+                        {
+                          "source": "meta_user_context",
+                          "chars": 2058
+                        },
+                        {
+                          "source": "system_tool_schemas",
+                          "chars": 143839
+                        },
+                        {
+                          "source": "messages",
+                          "chars": 42
+                        }
+                      ]
+                    },
+                    "cumulative": {
+                      "inputTokens": 120,
+                      "outputTokens": 30,
+                      "cacheReadTokens": 0,
+                      "cacheWriteTokens": 0
+                    }
+                  }
+                }
+              },
+              {
+                "op": "row.upserted",
+                "row": {
+                  "rowId": 4,
+                  "turnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "entityId": "call_mock_bash_1",
+                  "productTurnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "visibility": "visible",
+                  "createdAt": 1796324521458,
+                  "createdAtSeq": 11,
+                  "kind": "toolCall",
+                  "assistantResponseId": "msg_mx7x8n23_2af44650-3474-4c0e-98bb-391e56e29818",
+                  "toolCallId": "call_mock_bash_1",
+                  "toolName": "Bash",
+                  "status": "inputStreaming",
+                  "inputText": "{\"command\":\"echo hello-from-android && pwd && uname -m\"}",
+                  "input": {
+                    "command": "echo hello-from-android && pwd && uname -m"
+                  }
+                }
+              },
+              {
+                "op": "state.updated",
+                "patch": {
+                  "revision": 8
+                }
+              },
+              {
+                "op": "row.upserted",
+                "row": {
+                  "rowId": 4,
+                  "turnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "entityId": "call_mock_bash_1",
+                  "productTurnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "visibility": "visible",
+                  "createdAt": 1796324521458,
+                  "createdAtSeq": 11,
+                  "kind": "toolCall",
+                  "assistantResponseId": "msg_mx7x8n23_2af44650-3474-4c0e-98bb-391e56e29818",
+                  "toolCallId": "call_mock_bash_1",
+                  "toolName": "Bash",
+                  "status": "running",
+                  "inputText": "{\"command\":\"echo hello-from-android && pwd && uname -m\"}",
+                  "input": {
+                    "command": "echo hello-from-android && pwd && uname -m"
+                  },
+                  "startedAt": 1796324521731
+                }
+              },
+              {
+                "op": "state.updated",
+                "patch": {
+                  "revision": 9
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "at": 1796324522876,
+      "frame": {
+        "wireVersion": 3,
+        "kind": "complete",
+        "deliveryKind": "online",
+        "logicalFrameId": "sub-mx7x8lpa-0twlpd85-1-lf-7",
+        "logicalFrameOrdinal": 7,
+        "topic": "conversation/sess_36d2d2bf-d93f-4297-914f-db1281bee99c",
+        "subscriptionId": "sub-mx7x8lpa-0twlpd85-1",
+        "frame": {
+          "topic": "conversation/sess_36d2d2bf-d93f-4297-914f-db1281bee99c",
+          "subscriptionId": "sub-mx7x8lpa-0twlpd85-1",
+          "fromSeq": 22,
+          "toSeq": 26,
+          "sentAt": 1796324521947,
+          "payload": {
+            "kind": "deltas",
+            "deltas": [
+              {
+                "op": "row.upserted",
+                "row": {
+                  "rowId": 4,
+                  "turnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "entityId": "call_mock_bash_1",
+                  "productTurnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "visibility": "visible",
+                  "createdAt": 1796324521458,
+                  "createdAtSeq": 11,
+                  "kind": "toolCall",
+                  "assistantResponseId": "msg_mx7x8n23_2af44650-3474-4c0e-98bb-391e56e29818",
+                  "toolCallId": "call_mock_bash_1",
+                  "toolName": "Bash",
+                  "status": "success",
+                  "inputText": "{\"command\":\"echo hello-from-android && pwd && uname -m\"}",
+                  "input": {
+                    "command": "echo hello-from-android && pwd && uname -m"
+                  },
+                  "output": {
+                    "text": "hello-from-android\n/data/data/com.tangzhuo.zcode/files/home"
+                  },
+                  "startedAt": 1796324521731,
+                  "endedAt": 1796324521889
+                }
+              },
+              {
+                "op": "state.updated",
+                "patch": {
+                  "revision": 10
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "at": 1796324522920,
+      "frame": {
+        "wireVersion": 3,
+        "kind": "complete",
+        "deliveryKind": "online",
+        "logicalFrameId": "sub-mx7x8lpa-0twlpd85-1-lf-8",
+        "logicalFrameOrdinal": 8,
+        "topic": "conversation/sess_36d2d2bf-d93f-4297-914f-db1281bee99c",
+        "subscriptionId": "sub-mx7x8lpa-0twlpd85-1",
+        "frame": {
+          "topic": "conversation/sess_36d2d2bf-d93f-4297-914f-db1281bee99c",
+          "subscriptionId": "sub-mx7x8lpa-0twlpd85-1",
+          "fromSeq": 26,
+          "toSeq": 28,
+          "sentAt": 1796324521991,
+          "payload": {
+            "kind": "deltas",
+            "deltas": []
+          }
+        }
+      }
+    },
+    {
+      "at": 1796324523317,
+      "frame": {
+        "wireVersion": 3,
+        "kind": "complete",
+        "deliveryKind": "online",
+        "logicalFrameId": "sub-mx7x8lpa-0twlpd85-1-lf-9",
+        "logicalFrameOrdinal": 9,
+        "topic": "conversation/sess_36d2d2bf-d93f-4297-914f-db1281bee99c",
+        "subscriptionId": "sub-mx7x8lpa-0twlpd85-1",
+        "frame": {
+          "topic": "conversation/sess_36d2d2bf-d93f-4297-914f-db1281bee99c",
+          "subscriptionId": "sub-mx7x8lpa-0twlpd85-1",
+          "fromSeq": 28,
+          "toSeq": 31,
+          "sentAt": 1796324522382,
+          "payload": {
+            "kind": "deltas",
+            "deltas": [
+              {
+                "op": "row.appended",
+                "row": {
+                  "rowId": 5,
+                  "turnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "entityId": "msg_mx7x8nvl_98b21ff2-beec-413f-a476-e6495001b2ee",
+                  "productTurnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "visibility": "visible",
+                  "createdAt": 1796324522351,
+                  "createdAtSeq": 30,
+                  "kind": "reasoning",
+                  "assistantResponseId": "msg_mx7x8nvl_98b21ff2-beec-413f-a476-e6495001b2ee",
+                  "text": "",
+                  "state": "streaming"
+                }
+              },
+              {
+                "op": "state.updated",
+                "patch": {
+                  "revision": 11
+                }
+              },
+              {
+                "op": "row.delta",
+                "rowId": 5,
+                "path": "text",
+                "append": "用户要求简短回复，我直接回答。"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "at": 1796324523874,
+      "frame": {
+        "wireVersion": 3,
+        "kind": "complete",
+        "deliveryKind": "online",
+        "logicalFrameId": "sub-mx7x8lpa-0twlpd85-1-lf-10",
+        "logicalFrameOrdinal": 10,
+        "topic": "conversation/sess_36d2d2bf-d93f-4297-914f-db1281bee99c",
+        "subscriptionId": "sub-mx7x8lpa-0twlpd85-1",
+        "frame": {
+          "topic": "conversation/sess_36d2d2bf-d93f-4297-914f-db1281bee99c",
+          "subscriptionId": "sub-mx7x8lpa-0twlpd85-1",
+          "fromSeq": 31,
+          "toSeq": 34,
+          "sentAt": 1796324522926,
+          "payload": {
+            "kind": "deltas",
+            "deltas": [
+              {
+                "op": "row.upserted",
+                "row": {
+                  "rowId": 5,
+                  "turnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "entityId": "msg_mx7x8nvl_98b21ff2-beec-413f-a476-e6495001b2ee",
+                  "productTurnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "visibility": "visible",
+                  "createdAt": 1796324522351,
+                  "createdAtSeq": 30,
+                  "kind": "reasoning",
+                  "assistantResponseId": "msg_mx7x8nvl_98b21ff2-beec-413f-a476-e6495001b2ee",
+                  "text": "用户要求简短回复，我直接回答。",
+                  "state": "complete"
+                }
+              },
+              {
+                "op": "state.updated",
+                "patch": {
+                  "revision": 12
+                }
+              },
+              {
+                "op": "row.appended",
+                "row": {
+                  "rowId": 6,
+                  "turnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "entityId": "msg_mx7x8nvl_98b21ff2-beec-413f-a476-e6495001b2ee",
+                  "productTurnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "visibility": "visible",
+                  "createdAt": 1796324522898,
+                  "createdAtSeq": 33,
+                  "kind": "assistantText",
+                  "assistantResponseId": "msg_mx7x8nvl_98b21ff2-beec-413f-a476-e6495001b2ee",
+                  "text": "",
+                  "state": "streaming"
+                }
+              },
+              {
+                "op": "state.updated",
+                "patch": {
+                  "revision": 13
+                }
+              },
+              {
+                "op": "row.delta",
+                "rowId": 6,
+                "path": "text",
+                "append": "命令执行完成，输出里可以看到安卓的机器架构。"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "at": 1796324524040,
+      "frame": {
+        "wireVersion": 3,
+        "kind": "complete",
+        "deliveryKind": "online",
+        "logicalFrameId": "sub-mx7x8lpa-0twlpd85-1-lf-11",
+        "logicalFrameOrdinal": 11,
+        "topic": "conversation/sess_36d2d2bf-d93f-4297-914f-db1281bee99c",
+        "subscriptionId": "sub-mx7x8lpa-0twlpd85-1",
+        "frame": {
+          "topic": "conversation/sess_36d2d2bf-d93f-4297-914f-db1281bee99c",
+          "subscriptionId": "sub-mx7x8lpa-0twlpd85-1",
+          "fromSeq": 34,
+          "toSeq": 41,
+          "sentAt": 1796324523109,
+          "payload": {
+            "kind": "deltas",
+            "deltas": [
+              {
+                "op": "row.upserted",
+                "row": {
+                  "rowId": 6,
+                  "turnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "entityId": "msg_mx7x8nvl_98b21ff2-beec-413f-a476-e6495001b2ee",
+                  "productTurnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "visibility": "visible",
+                  "createdAt": 1796324522898,
+                  "createdAtSeq": 33,
+                  "kind": "assistantText",
+                  "assistantResponseId": "msg_mx7x8nvl_98b21ff2-beec-413f-a476-e6495001b2ee",
+                  "text": "命令执行完成，输出里可以看到安卓的机器架构。",
+                  "state": "complete"
+                }
+              },
+              {
+                "op": "state.updated",
+                "patch": {
+                  "revision": 14
+                }
+              },
+              {
+                "op": "row.upserted",
+                "row": {
+                  "rowId": 1,
+                  "turnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "entityId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "productTurnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "visibility": "visible",
+                  "createdAt": 1796324520823,
+                  "createdAtSeq": 3,
+                  "kind": "turnHeader",
+                  "origin": "userInput",
+                  "executionKind": "agent",
+                  "sourceCommandId": "b3389b97-e036-494c-bb45-06636ac00f61",
+                  "state": "running",
+                  "startedAt": 1796324520823,
+                  "outputTokens": 60
+                }
+              },
+              {
+                "op": "state.updated",
+                "patch": {
+                  "revision": 15,
+                  "usage": {
+                    "contextWindow": {
+                      "usedTokens": 150,
+                      "maxTokens": 1000000,
+                      "autoCompactThresholdTokens": null,
+                      "cache": {
+                        "inputTokens": 120,
+                        "cacheReadTokens": 0,
+                        "cacheWriteTokens": 0,
+                        "latestHitRate": 0,
+                        "hitRateRequestCount": 2,
+                        "totalInputTokens": 240,
+                        "totalCacheReadTokens": 0,
+                        "totalCacheWriteTokens": 0,
+                        "hitRate": 0
+                      },
+                      "breakdown": [
+                        {
+                          "source": "system_prompt",
+                          "chars": 5754
+                        },
+                        {
+                          "source": "meta_user_context",
+                          "chars": 2058
+                        },
+                        {
+                          "source": "system_tool_schemas",
+                          "chars": 143839
+                        },
+                        {
+                          "source": "messages",
+                          "chars": 415
+                        }
+                      ]
+                    },
+                    "cumulative": {
+                      "inputTokens": 240,
+                      "outputTokens": 60,
+                      "cacheReadTokens": 0,
+                      "cacheWriteTokens": 0
+                    }
+                  }
+                }
+              },
+              {
+                "op": "row.upserted",
+                "row": {
+                  "rowId": 1,
+                  "turnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "entityId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "productTurnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "visibility": "visible",
+                  "createdAt": 1796324520823,
+                  "createdAtSeq": 3,
+                  "kind": "turnHeader",
+                  "origin": "userInput",
+                  "executionKind": "agent",
+                  "sourceCommandId": "b3389b97-e036-494c-bb45-06636ac00f61",
+                  "historyRoundCount": 2,
+                  "state": "completedSuccess",
+                  "startedAt": 1796324520823,
+                  "endedAt": 1796324523064,
+                  "activeMs": 2278,
+                  "outputTokens": 60,
+                  "modelDurationMs": 0,
+                  "toolDurationMs": 142,
+                  "otherDurationMs": 2136
+                }
+              },
+              {
+                "op": "row.upserted",
+                "row": {
+                  "rowId": 6,
+                  "turnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "entityId": "msg_mx7x8nvl_98b21ff2-beec-413f-a476-e6495001b2ee",
+                  "productTurnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "visibility": "visible",
+                  "createdAt": 1796324522898,
+                  "createdAtSeq": 33,
+                  "actions": {
+                    "canFork": true
+                  },
+                  "kind": "assistantText",
+                  "assistantResponseId": "msg_mx7x8nvl_98b21ff2-beec-413f-a476-e6495001b2ee",
+                  "text": "命令执行完成，输出里可以看到安卓的机器架构。",
+                  "state": "complete"
+                }
+              },
+              {
+                "op": "state.updated",
+                "patch": {
+                  "control": {
+                    "phase": "completedSuccess",
+                    "sessionEnded": true,
+                    "canStop": false,
+                    "stopState": "idle",
+                    "stopTargetKind": "unknown",
+                    "activeWorks": [],
+                    "lastError": null,
+                    "apiRetry": null
+                  },
+                  "inputRouting": {
+                    "mode": "startNow"
+                  }
+                }
+              },
+              {
+                "op": "row.upserted",
+                "row": {
+                  "rowId": 6,
+                  "turnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "entityId": "msg_mx7x8nvl_98b21ff2-beec-413f-a476-e6495001b2ee",
+                  "productTurnId": "msg_mx7x8n06_bb2b1a37-7c97-468d-93c0-ae65f2f79181",
+                  "visibility": "visible",
+                  "createdAt": 1796324522898,
+                  "createdAtSeq": 33,
+                  "actions": {
+                    "canFork": true,
+                    "canRetry": true
+                  },
+                  "kind": "assistantText",
+                  "assistantResponseId": "msg_mx7x8nvl_98b21ff2-beec-413f-a476-e6495001b2ee",
+                  "text": "命令执行完成，输出里可以看到安卓的机器架构。",
+                  "state": "complete"
+                }
+              },
+              {
+                "op": "state.updated",
+                "patch": {
+                  "revision": 16,
+                  "availability": {
+                    "fork": {
+                      "allowed": true
+                    },
+                    "compact": {
+                      "allowed": true
+                    },
+                    "switchModelConfig": {
+                      "allowed": true
+                    },
+                    "setFollowupMode": {
+                      "allowed": true
+                    },
+                    "queueEdit": {
+                      "allowed": true
+                    },
+                    "sendQueuedNow": {
+                      "allowed": false,
+                      "reasonCode": "sendQueuedNowRequiresRunning"
+                    },
+                    "pauseGoal": {
+                      "allowed": false,
+                      "reasonCode": "noGoalToPause"
+                    },
+                    "resumeGoal": {
+                      "allowed": false,
+                      "reasonCode": "noGoalToResume"
+                    },
+                    "rewindFiles": {
+                      "allowed": true
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "at": 1796324524227,
+      "frame": {
+        "wireVersion": 3,
+        "kind": "complete",
+        "deliveryKind": "online",
+        "logicalFrameId": "sub-mx7x8lpa-0twlpd85-1-lf-12",
+        "logicalFrameOrdinal": 12,
+        "topic": "conversation/sess_36d2d2bf-d93f-4297-914f-db1281bee99c",
+        "subscriptionId": "sub-mx7x8lpa-0twlpd85-1",
+        "frame": {
+          "topic": "conversation/sess_36d2d2bf-d93f-4297-914f-db1281bee99c",
+          "subscriptionId": "sub-mx7x8lpa-0twlpd85-1",
+          "fromSeq": 41,
+          "toSeq": 42,
+          "sentAt": 1796324523298,
+          "payload": {
+            "kind": "deltas",
+            "deltas": []
+          }
+        }
+      }
+    }
+  ]
+}

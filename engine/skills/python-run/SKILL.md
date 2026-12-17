@@ -1,0 +1,77 @@
+---
+name: python-run
+description: 在手机上跑 Python 3.12 脚本（读 CSV/JSON、算数据、处理 Excel、处理图片、格式化代码）。能用的库、不能做的事、超时和内存的上限都写在这里；要跑脚本、算一下、批量处理文件时用。
+---
+
+# 跑 Python
+
+用 `python_run` 工具（全名 `mcp__qcode_python__python_run`）。它跑的是**真的 CPython 3.12**，在 App 的 `:python` 进程里；不是模拟、也不是只做格式化。
+
+```python
+# 参数：code 或 path 二选一
+python_run(code="print(sum(range(10)))")
+python_run(path="/…/工作区/脚本.py", args=["--in", "a.csv"])
+python_run(code="…", cwd="/…/工作区", stdin="喂进去的内容", timeoutMs=120000)
+```
+
+不传 `cwd` 时默认在官方对话工作区（`~/.zcode/workspace/default`）里跑（2026-12-08 体检改进，以前是 App 主目录，相对路径会找不到）；在自建工作区（`~/.zcode/workspace/ws-xxx`）里干活时请显式传 `cwd`。
+
+## 有什么
+
+- 标准库基本齐全：`json`、`csv`、`re`、`datetime`、`sqlite3`、`zipfile`、`gzip`、`lzma`、`bz2`、`xml`、`urllib`、`ssl`、`hashlib`、`base64`、`pathlib`、`collections`、`itertools`、`functools`、`decimal`、`fractions`、`statistics`、`random`、`struct`、`textwrap`、`tomllib`、`uuid`、`zoneinfo`、`logging`、`unittest`、`subprocess`（只能 import，起不了进程）。
+- 第三方：`requests`（联网）、`yaml`（PyYAML）、`openpyxl`（Excel）、`dateutil`（各种日期写法）、`PIL`（Pillow 11.0.0，处理图片：打开、缩放、旋转、裁剪、滤镜，按质量存 JPEG、存 PNG）、`black`（格式化）、`isort`（整理 import）、`pyflakes` + `pycodestyle` + `mccabe`（检查；**flake8 本身没有**，用这三个）。
+- `tzdata` 已内置，`zoneinfo.ZoneInfo("Asia/Shanghai")` 可用。
+
+## 不能做的
+
+- **asyncio 可用**（2026-12-08 体检实测 `import asyncio` 成功；旧文档说「Chaquopy 没带 `_contextvars`」已过时）。
+  注意 asyncio 能 import 能跑事件循环，但**起不了子进程**（见下面 subprocess 那条），所以
+  `loop.subprocess_exec` / `loop.subprocess_shell` 这类用不了，`asyncio.run` + 纯 IO/定时任务没问题。
+- **没有 numpy / pandas / lxml 这类带原生扩展的包**（Pillow 是例外，随 App 带了）；手机上装不了包，随 App 带的就上面这些。
+- **Pillow 这个编译没带 WebP**：`.webp` 的图打不开，也存不成 WebP。要小体积就用 JPEG 调质量，或者 PNG。
+- **不能起子进程**：`subprocess.run/Popen`、`os.system`、`os.fork`、`os.posix_spawn` 都会被拒（`subprocess` 模块本身能 import，只是起不了进程）。
+- **不能用 ctypes、multiprocessing、Java 互调**（`import java` 被拒）。
+- **文件只能在 App 自己的目录和手机的 Download 文件夹（`/storage/emulated/0/Download`）里读写**，和别的工具一样：`files/engine`、`files/bin`、`files/logs`、`files/signing`、`files/chaquopy`、`files/chaquopy-ext`（Python 自己的运行时和包，只许读）、`~/.zcode/v2` 这些不能碰。
+- 没有 `pip`：不能自己装包。
+- 一次最多 300 秒、512 MB 内存：超了会结束 Python 进程（下次调用自动重启）。大任务拆成几段。
+
+## 常见用法
+
+```python
+# 读写 CSV
+import csv
+rows = list(csv.DictReader(open('data.csv', encoding='utf-8')))
+print(len(rows), rows[0])
+
+# 处理 Excel
+import openpyxl
+wb = openpyxl.load_workbook('报表.xlsx')
+print(wb.sheetnames)
+
+# 抓网页（要联网）
+import requests
+print(requests.get('https://example.com', timeout=20).status_code)
+
+# 处理图片（Pillow；不支持 .webp）。路径写绝对的，文件要放在 App 的目录或 Download 里
+from PIL import Image
+img = Image.open('/storage/emulated/0/Download/photo.jpg')
+print(img.size, img.mode)
+img.thumbnail((800, 800))                                            # 等比缩到最长边不超过 800
+img.save('/storage/emulated/0/Download/photo-small.jpg', 'JPEG', quality=40)   # quality 越小文件越小
+
+# 格式化 / 整理 import / 检查（把代码当字符串传进去）
+import black, isort
+src = open('x.py').read()
+open('x.py','w').write(black.format_str(src, mode=black.Mode()))
+print(isort.code(src))
+
+# 调试：让输出别被截断
+print(len(long_text))  # 只打印长度，不要 print 整个大对象
+```
+
+## 出错了怎么办
+
+- **超时**：把 `timeoutMs` 调大（最多 300000），或者拆段。读到 `timedOut: true` 说明进程被结束了，下次调用会自动重启。
+- **内存超限**：读到 `memoryLimit: true`，别一次把大文件读进内存，分批处理。
+- **`[文件访问范围]`**：真的越界了。告诉用户你想碰哪里、为什么，由用户决定要不要放宽（设置 → 权限 → 文件访问范围）。
+- **`ModuleNotFoundError`**：那个包不在随 App 带的清单里；用标准库或者上面列出的库替代。

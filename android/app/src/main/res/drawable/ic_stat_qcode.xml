@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- QCode 通知小图标：figlet Slant 斜体 Q + 下划线光标（白色剪影） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.9"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M10.65,15.8 L8.75,15.8 L6.85,15.8 L4.95,15.8 L3.05,13.9 L4.95,12 L6.85,10.1 L8.75,8.2 L10.65,8.2 L12.55,8.2 L14.45,8.2 L16.35,8.2 L18.25,10.1 L16.35,12 L14.45,13.9 L16.35,15.8 M6.85,13.9 L8.75,12 L10.65,10.1 L12.55,10.1 L14.45,10.1 L12.55,12 L10.65,13.9 L12.55,15.8 L14.45,15.8 M8.75,13.9 L10.65,13.9" />
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:pathData="M19.25,15.8 L20.95,15.8" />
+</vector>

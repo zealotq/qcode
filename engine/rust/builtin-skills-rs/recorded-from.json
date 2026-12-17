@@ -1,0 +1,73 @@
+{
+  "unit": "builtin-skills.mjs",
+  "files": 1,
+  "fingerprint": "993229c02f019d1d",
+  "file_sha256": {
+    "builtin-skills.mjs": "564a57435c482831e81efc6344d301ff9eeb7364748ba93e3bb60f73bc795c1b"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "Asia/Shanghai"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": "zh_CN.UTF-8",
+    "LC_MESSAGES": null,
+    "LANG": "zh_CN.UTF-8"
+  },
+  "cases": 9,
+  "cases_hash": "a6575959c02ddc45",
+  "coverage": {
+    "lines": 66,
+    "reached": 63,
+    "files": [
+      {
+        "file": "builtin-skills.mjs",
+        "lines": 66,
+        "reached": 63,
+        "missed": "53-55"
+      }
+    ]
+  },
+  "generated": 9,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "builtin-skills.mjs"
+  ],
+  "runtime": {
+    "program": "node",
+    "version": "v22.22.1",
+    "v8": "12.4.254.21-node.35",
+    "icu": "78.2",
+    "unicode": "17.0",
+    "tz": "2025c",
+    "cldr": "48.0",
+    "intl_locale": "zh-CN"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "/home/zealotq/WorkBuddy/2026-12-08-07-54-45/erhai-inherit/zcode-P26/engine/rust/builtin-skills-rs",
+      "--from-tests",
+      "--inputs",
+      "/home/zealotq/WorkBuddy/2026-12-08-07-54-45/erhai-inherit/zcode-P26/engine/rust/builtin-skills-rs/inputs.jsonl",
+      "--count",
+      "0",
+      "--messages",
+      "--",
+      "node",
+      "/home/zealotq/WorkBuddy/2026-12-08-07-54-45/erhai-inherit/zcode-P26/tools/test-builtin-skills.cjs"
+    ],
+    "cwd": ".."
+  }
+}

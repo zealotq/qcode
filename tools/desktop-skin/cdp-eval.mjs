@@ -1,0 +1,10 @@
+const [,, port, js] = process.argv;
+const ts = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
+const t = ts.find(x => x.type === 'page');
+const ws = new WebSocket(t.webSocketDebuggerUrl);
+await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+const expr = `(async()=>{const r=await (async()=>{${js}})();return JSON.stringify(r)})()`;
+ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: expr, awaitPromise: true, returnByValue: true } }));
+const res = await new Promise(r => { ws.onmessage = m => r(JSON.parse(m.data)); });
+console.log(res.result?.result?.value ?? JSON.stringify(res));
+ws.close();

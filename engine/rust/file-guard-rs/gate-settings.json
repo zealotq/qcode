@@ -1,0 +1,8 @@
+{
+  "budgets": {
+    "*": {
+      "max_times_original": 1.5,
+      "max_ms": 0.1
+    }
+  }
+}

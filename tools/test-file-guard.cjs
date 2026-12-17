@@ -1,0 +1,607 @@
+#!/usr/bin/env node
+// 验证引擎的文件访问护栏（engine/file-guard.cjs）。
+//
+//   node tools/test-file-guard.cjs
+//
+// 在开发机上做两件事：
+//   1. 只拿护栏的判定规则来测（QCODE_FILE_GUARD_DRY=1，什么都不包装）：路径属于哪一档、真实路径、命令文本检查。
+//   2. 起真的带护栏的 Node 子进程（智能体进程、模型命令起的子进程、「整个存储」那一档），实际调用文件接口和启动 shell，看放行和拒绝对不对。
+// 护栏本身不要为了测试改动。
+// 子进程里「应当被拦」的命令都放在找不到外部命令的环境里执行（PATH 指向不存在的目录）：万一没拦住也什么都删不掉。
+'use strict'
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const { spawnSync } = require('node:child_process')
+
+const guardPath = path.resolve(__dirname, '..', 'engine', 'file-guard.cjs')
+
+// ── 假的 App 目录 ───────────────────────────────────────────────────────────
+// 用解析过符号链接的路径：macOS 的临时目录本身就在一个符号链接后面，而护栏判的是真实路径。
+const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'qcode-guard-')))
+const appDir = path.join(root, 'app')
+const home = path.join(appDir, 'files', 'home')
+const workspace = path.join(home, '.zcode', 'workspace', 'ws')
+const engineDir = path.join(appDir, 'files', 'engine')
+const outside = path.join(root, 'outside')
+for (const dir of [workspace, engineDir, path.join(appDir, 'files', 'bin'), outside]) fs.mkdirSync(dir, { recursive: true })
+fs.writeFileSync(path.join(workspace, 'a.txt'), 'in workspace')
+fs.writeFileSync(path.join(engineDir, 'main.mjs'), '// engine')
+fs.writeFileSync(path.join(outside, 'secret.txt'), 'outside')
+// 内置 Python 随包带的包（files/chaquopy-ext）：受保护的目录，只许读。目录要在装护栏之前建好——装上之后连建都不让建。
+fs.mkdirSync(path.join(appDir, 'files', 'chaquopy-ext', 'site'), { recursive: true })
+fs.writeFileSync(path.join(appDir, 'files', 'chaquopy-ext', 'site', 'PIL.py'), '# pil')
+// 工作区里一个指向外面的符号链接，和一个还不存在的新文件。
+fs.symlinkSync(outside, path.join(workspace, 'link'))
+
+process.env.QCODE_FILE_GUARD_DRY = '1'
+const { create } = require(guardPath)
+// 安卓根目录下真实存在的顶级目录。开发机上没有 /sdcard、/data 这些，而命令文本里的 /xxx 只有在第一段真实存在时才算路径，
+// 所以规则测试要把这些名字告诉护栏。 deliberately 不列 tmp：安卓上没有 /tmp。
+const ANDROID_ROOTS = ['sdcard', 'storage', 'data', 'system', 'proc', 'dev', 'apex', 'vendor', 'odm', 'oem', 'product', 'mnt']
+const make = options => create({ scope: 'downloads', appDir, env: { HOME: home, TMPDIR: path.join(root, 'tmp') }, knownRoots: ANDROID_ROOTS, ...options })
+const rules = make()
+const downloads = '/storage/emulated/0/Download'
+let passed = 0
+
+function test(name, body) {
+  body()
+  passed++
+}
+
+// ── 1. 判定规则 ─────────────────────────────────────────────────────────────
+test('路径属于哪一档', () => {
+  assert.equal(rules.classify(rules.realPath(path.join(workspace, 'a.txt'))), 'rw')
+  assert.equal(rules.classify(rules.realPath(path.join(workspace, 'no-such-file.txt'))), 'rw')
+  assert.equal(rules.classify(rules.realPath(path.join(engineDir, 'main.mjs'))), 'rw')
+  assert.equal(rules.classify(rules.realPath('/storage/emulated/0/Android/data/app/files/x')), 'rw')
+  assert.equal(rules.classify(rules.realPath(downloads + '/a.pdf')), 'rw')
+  assert.equal(rules.classify(rules.realPath(downloads)), 'rw')
+  assert.equal(rules.classify(rules.realPath('/storage/emulated/0/DCIM/a.jpg')), 'none')
+  assert.equal(rules.classify(rules.realPath('/storage/emulated/0')), 'none')
+  assert.equal(rules.classify(rules.realPath('/data/local/tmp/x')), 'none')
+  assert.equal(rules.classify(rules.realPath('/etc/hosts')), 'none')
+  assert.equal(rules.classify(rules.realPath('/system/bin/sh')), 'ro')
+  assert.equal(rules.classify(rules.realPath('/data/app/x/lib/arm64/librg.so')), 'ro')
+  assert.equal(rules.classify(rules.realPath('/proc/self/status')), 'ro')
+  assert.equal(rules.classify(rules.realPath('/dev/null')), 'rw')
+  assert.equal(rules.classify(rules.realPath('/')), 'none')
+})
+
+test('真实路径：符号链接、还不存在的目标、..', () => {
+  assert.equal(rules.realPath(path.join(workspace, 'link', 'secret.txt')), path.join(outside, 'secret.txt'))
+  assert.equal(rules.realPath(path.join(workspace, 'link', 'new.txt')), path.join(outside, 'new.txt'))
+  assert.equal(rules.classify(rules.realPath(path.join(workspace, 'link', 'new.txt'))), 'none')
+  assert.equal(rules.realPath(path.join(workspace, '..', '..', '..', '..', 'engine', 'main.mjs')), path.join(engineDir, 'main.mjs'))
+  assert.equal(rules.classify(rules.realPath(path.join(workspace, '..', '..', '..', '..', '..', '..', 'outside', 'secret.txt'))), 'none')
+})
+
+test('受保护的目录', () => {
+  assert.equal(rules.isProtected(rules.realPath(path.join(engineDir, 'main.mjs'))), true)
+  assert.equal(rules.isProtected(rules.realPath(path.join(appDir, 'files', 'bin', 'bash'))), true)
+  assert.equal(rules.isProtected(rules.realPath(path.join(appDir, 'files', 'home', '.zcode', 'cli', 'config.json'))), false)
+  assert.equal(rules.isProtected(rules.realPath(path.join(workspace, '..', '..', '..', '..', 'engine', 'x.cjs'))), true)
+})
+
+test('符号链接指向哪里可以读：解析真实路径时会逐级查看上级目录的链接（2026-12-06 pnpm 在 P26 上撞到）', () => {
+  // 范围外的一个目录：看它在不在可以，列里面的东西不行；它作为链接的目标时，读出这个目标路径也可以。
+  assert.equal(rules.classify(rules.realPath(outside), 'stat'), 'ro')
+  assert.equal(rules.classify(rules.realPath(outside), 'readlinkSync'), 'ro')
+  rules.check(outside, 'ro', 'readlinkSync')
+  assert.throws(() => rules.check(outside, 'ro', 'readdirSync'), error => error.code === 'EACCES')
+  // 文件的探测仍然按范围拦（免得拿它探知范围外有没有某个文件）。
+  assert.throws(() => rules.check(path.join(outside, 'secret.txt'), 'ro', 'statSync'), error => error.code === 'EACCES')
+  assert.throws(() => rules.check(path.join(outside, 'secret.txt'), 'ro', 'readlinkSync'), error => error.code === 'EACCES')
+})
+
+const inWorkspace = command => rules.offendingPath(command, workspace, {})
+
+test('命令文本：工作区和 Download 里的操作放行', () => {
+  for (const command of [
+    'ls', 'ls -la', 'cat a.txt', 'cat ./a.txt', 'cat ../other.txt', 'rm -rf build', 'echo hi > out.txt', 'echo hi >> out.txt', 'echo hi 2>/dev/null',
+    'echo hi 2>&1', 'cat a.txt > b.txt', `cat ${downloads}/x.pdf`, `ls ${downloads}`, 'tar -xf /sdcard/Download/a.tar.gz',
+    'rm -rf ~', 'ls ~/.zcode', 'cd sub && make', 'cd .. && ls', 'cat < a.txt', 'curl https://example.com/a?b=1',
+    'grep -r "TODO" .', 'git commit -m "fix the thing"', 'find . -name x -type f', 'D=./build; ls $D', 'export X=$HOME/x',
+    'cat > notes.txt <<EOF\nsee /sdcard/DCIM/x\nEOF', 'printf "%s" ok',
+  ]) {
+    assert.equal(inWorkspace(command), null, command)
+  }
+})
+
+test('命令文本：范围外的路径一律拒绝', () => {
+  const cases = [
+    ['ls /sdcard/DCIM', '/sdcard/DCIM'],
+    ['cat /storage/emulated/0/Pictures/a.jpg', '/storage/emulated/0/Pictures/a.jpg'],
+    ['cat /sdcard/Download/../Pictures/a.jpg', '/sdcard/Pictures/a.jpg'],
+    ['cd /sdcard && rm -rf *', '/sdcard'],
+    ['cd ../../../../../../outside && ls', path.join(root, 'outside')],
+    ['echo hi > /sdcard/x.txt', '/sdcard/x.txt'],
+    ['echo hi >/sdcard/x.txt', '/sdcard/x.txt'],
+    ['D=/storage/emulated/0; ls $D/DCIM', '/storage/emulated/0'],
+    ['D=/sdcard/Download; cat $D/../Pictures/a.jpg', '/sdcard/Pictures/a.jpg'],
+    ['cat $(ls /sdcard/DCIM)', '/sdcard/DCIM'],
+    ['python3 -c "open(\'/sdcard/x\', \'w\')"', '/sdcard/x'],
+    ['echo "/sdcard/DCIM"', '/sdcard/DCIM'],
+    ['cat /data/local/tmp/x', '/data/local/tmp/x'],
+    ['ls /', '/'],
+    ['cp a.txt /etc/hosts', '/etc/hosts'],
+    ['cat `ls /sdcard`', '/sdcard'],
+    ['X=/sdcard; ls "$X/DCIM"', '/sdcard'],
+  ]
+  for (const [command, expected] of cases) {
+    const bad = inWorkspace(command)
+    assert.ok(bad, command)
+    assert.equal(bad, expected, command)
+  }
+})
+
+test('命令文本：长得像路径但不是路径的写法放行（2026-12-05 P26 做 PDF 时撞到）', () => {
+  // 脚本里的正则、除法：第一段在根目录下不存在，不是路径。
+  for (const command of [
+    "node -e 'const m = css.match(/url\\(([^)]+)\\)/g); console.log(m)'",
+    "echo '/url\\(x\\)' | wc -l",
+    'cd /no-such-root 2>/dev/null || cd ~; echo ran',   // 安卓上没有 /tmp，习惯性的 cd /tmp …|| cd ~ 属于这一类
+    'X=/not-a-real-root; echo $X',
+    'awk \'{print $1/$2}\' a.txt',
+  ]) {
+    assert.equal(inWorkspace(command), null, command)
+  }
+  // 但只要第一段是真实存在的顶级目录，照旧要判：这就是真正的越界，不能被上面这条放过去。
+  assert.equal(inWorkspace('ls /data/local/tmp'), '/data/local/tmp')
+  assert.equal(inWorkspace('node -e \'require("fs").readFileSync("/sdcard/DCIM/a.jpg")\''), '/sdcard/DCIM/a.jpg')
+  // 把一个名字列成「真实存在」，它就会被当成路径去判——说明这张名单确实在起作用。
+  assert.equal(make({ knownRoots: [...ANDROID_ROOTS, 'url'] }).offendingPath('echo /url\\(x\\)', workspace, {}), '/url')
+})
+
+test('命令文本：受保护的目录连提都不许提', () => {
+  const engineFile = path.join(engineDir, 'main.mjs')
+  assert.equal(inWorkspace(`cat ${engineFile}`), engineFile)
+  assert.equal(inWorkspace('cat ../../../../engine/main.mjs'), engineFile)
+  assert.equal(inWorkspace(`sed -i s/a/b/ ${engineFile}`), engineFile)
+})
+
+test('命令文本：~/.zcode/ 下的凭据文件连读都不许（2026-12-08 W1，文件级 noTouch）', () => {
+  const zcodeDir = path.join(home, '.zcode')
+  const ovFile = path.join(zcodeDir, 'openviking.json')
+  const gitCred = path.join(zcodeDir, 'git-credentials.json')
+  const gitconfig = path.join(zcodeDir, 'gitconfig.json')
+  const otherFile = path.join(zcodeDir, 'other.json')
+  for (const f of [ovFile, gitCred, gitconfig, otherFile]) fs.writeFileSync(f, '{}')
+  // 三个凭据文件：cat / 重定向写 / 相对路径写法，都拒。
+  assert.equal(inWorkspace(`cat ${ovFile}`), ovFile)
+  assert.equal(inWorkspace(`cat ${gitCred}`), gitCred)
+  assert.equal(inWorkspace(`cat ${gitconfig}`), gitconfig)
+  assert.equal(inWorkspace(`echo x > ${ovFile}`), ovFile)
+  assert.equal(inWorkspace('cat ~/.zcode/openviking.json'), ovFile)
+  assert.equal(inWorkspace('cat ../../git-credentials.json'), gitCred)
+  // 同目录下的普通文件照旧放行（noTouch 只认名单里的三个）。
+  assert.equal(inWorkspace(`cat ${otherFile}`), null)
+  assert.equal(inWorkspace('ls ~/.zcode'), null)
+})
+
+test('整个存储那一档不拦共享存储', () => {
+  const wide = make({ scope: 'storage' })
+  assert.equal(wide.classify(wide.realPath('/storage/emulated/0/DCIM/a.jpg')), 'rw')
+  assert.equal(wide.offendingPath('ls /sdcard/DCIM', workspace, {}), null)
+  assert.equal(wide.offendingPath('ls /etc', workspace, {}), '/etc')
+})
+
+// ── 2. 真的装上护栏的子进程 ─────────────────────────────────────────────────
+// 三种子进程。每一种里的检查一律用断言，任何一条不对都会让进程以非零退出：
+//   智能体自己的进程（上游的 Read / Write / Edit / Glob / Grep 在这里跑）：行为一个字没变——下面这份 agentScript
+//     就是 2026-12-07 之前的那份子进程检查，原样保留。
+//   模型命令起的子进程（vite、vitest、tsc、eslint 这些）：护栏规则完全一样，只有范围外文件的「问在不在」改成一律回答「不存在」。
+//   「整个存储」那一档：没有范围护栏（命令底线照样装，见 test-hardline.cjs）。
+// 写文件工具的写法要用到的几种内容；命令文本里长得像路径、但不是路径的写法和它们应有的输出。
+const contents = ['// 以注释开头\nconsole.log(1)\n', '/* 块注释开头 */\nbody{}\n', '/data/local/tmp 只是正文里的一段话\n', '~/.bashrc 也是正文\n']
+const appended = '// 追加的一行\n'
+const allowedCommands = [
+  ["node -e 'console.log(\"a url(b) c\".match(/url\\(([^)]+)\\)/g)[0])'", 'url(b)'],
+  ['cd /no-such-root 2>/dev/null || cd ~; echo ran', 'ran'],
+]
+const agentScript = `'use strict'
+const fs = require('node:fs')
+const path = require('node:path')
+const { spawnSync } = require('node:child_process')
+const assert = require('node:assert/strict')
+const [workspace, appDir, outside, contents, appended, allowedCommands] = ${JSON.stringify([workspace, appDir, outside, contents, appended, allowedCommands])}
+const denied = fn => assert.throws(fn, error => error.code === 'EACCES' && /file access scope/.test(error.message))
+const deniedAsync = fn => assert.rejects(fn, error => error.code === 'EACCES' && /file access scope/.test(error.message))
+process.chdir(workspace)
+// 这个脚本会被跑不止一次（root 开关的用例再跑一遍）：先把上一轮留下的文件清掉，目录列表断言才稳定。
+for (const name of fs.readdirSync('.')) if (name !== 'a.txt' && name !== 'link') fs.rmSync(name, { recursive: true, force: true })
+;(async () => {
+  // 放行：工作区里读写、新建、重命名。
+  assert.equal(fs.readFileSync('a.txt', 'utf8'), 'in workspace')
+  fs.writeFileSync('b.txt', 'new')
+  fs.appendFileSync('b.txt', '!')
+  fs.renameSync('b.txt', 'c.txt')
+  fs.mkdirSync('sub', { recursive: true })
+  fs.writeFileSync(path.join('sub', 'd.txt'), 'x')
+  fs.rmSync('sub', { recursive: true })
+  assert.equal(fs.promises.readFile(path.join(workspace, 'a.txt')) instanceof Promise, true)
+  await fs.promises.writeFile('async.txt', 'ok')
+  assert.deepEqual(fs.readdirSync('.').sort(), ['a.txt', 'async.txt', 'c.txt', 'link'])
+  fs.closeSync(fs.openSync('c.txt', 'r+'))
+  fs.closeSync(fs.openSync('/dev/null', 'w'))
+  const handle = await fs.promises.open('c.txt', 'r+')
+  await handle.writeFile('via handle')
+  await handle.close()
+  // 放行：系统的只读目录（开发机上 /proc 不存在，所以只要求不是因为护栏而失败）。
+  try { fs.realpathSync('/proc/self') } catch (error) { assert.notEqual(error.code, 'EACCES') }
+  try { fs.readFileSync('/system/bin/sh') } catch (error) { assert.notEqual(error.code, 'EACCES') }
+  // 拒绝：范围外的读和写。
+  denied(() => fs.readFileSync('/etc/hosts'))
+  await deniedAsync(() => fs.promises.readFile('/etc/hosts'))
+  denied(() => fs.statSync('/data/local/tmp'))
+  denied(() => fs.mkdirSync('/data/local/tmp/x'))
+  denied(() => fs.writeFileSync('/storage/emulated/0/DCIM/x.jpg', 'x'))
+  denied(() => fs.openSync('/storage/emulated/0/DCIM/x.jpg', 'w'))
+  // 拒绝：只读目录里写。
+  denied(() => fs.writeFileSync('/system/x', 'x'))
+  denied(() => fs.renameSync('a.txt', '/system/x'))
+  denied(() => fs.copyFileSync('a.txt', '/system/x'))
+  // 拒绝：经符号链接或 .. 绕出去。
+  denied(() => fs.readFileSync('link/secret.txt'))
+  await deniedAsync(() => fs.promises.writeFile('link/new.txt', 'x'))
+  denied(() => fs.readFileSync(path.join(workspace, '..', '..', '..', '..', '..', '..', 'outside', 'secret.txt')))
+  // 拒绝：受保护的目录里写（引擎代码、自带的程序）。
+  denied(() => fs.writeFileSync(path.join(appDir, 'files', 'engine', 'evil.cjs'), 'x'))
+  denied(() => fs.writeFileSync(path.join(appDir, 'files', 'bin', 'bash'), 'x'))
+  assert.equal(fs.readFileSync(path.join(appDir, 'files', 'engine', 'main.mjs'), 'utf8'), '// engine')
+  // App 目录的祖先目录：只读的探测放行（安装插件时 ZCode 会 stat /data/user/0），列目录和写仍然不行。
+  const ancestor = path.dirname(appDir)
+  assert.ok(fs.statSync(ancestor).isDirectory())
+  assert.ok(fs.lstatSync(ancestor).isDirectory())
+  assert.equal(fs.existsSync(ancestor), true)
+  assert.equal(fs.realpathSync(ancestor), fs.realpathSync.native(ancestor))
+  assert.equal(fs.accessSync(ancestor) , undefined)
+  // 指向一个目录的符号链接：读出它指向哪里可以（pnpm 解析真实路径时会这么做）；通过它去读里面的文件仍然不行。
+  assert.equal(fs.readlinkSync('link'), outside)
+  assert.equal(await fs.promises.readlink(path.join(workspace, 'link')), outside)
+  denied(() => fs.readdirSync(ancestor))
+  denied(() => fs.opendirSync(ancestor))
+  denied(() => fs.mkdirSync(path.join(ancestor, 'zcode-guard-probe')))
+  // 范围外的目录：只读的探测放行——ZCode 解析路径时会从当前目录一路往上逐级查看父目录，装插件时一直 stat 到 /data/user
+  // （2026-12-04 手机上实测，只放行 App 目录的几个祖先不够）。文件的探测仍然拦（免得拿它探知范围外有没有某个文件）。
+  assert.equal(fs.existsSync('/etc'), true)
+  assert.equal(fs.statSync('/etc').isDirectory(), true)
+  assert.equal(typeof fs.realpathSync.native('/etc'), 'string')
+  assert.equal(fs.existsSync(outside), true)
+  assert.equal(fs.lstatSync(outside).isDirectory(), true)
+  assert.equal(fs.existsSync(path.join(outside, 'secret.txt')), false)
+  assert.equal(fs.existsSync('a.txt'), true)
+  denied(() => fs.statSync(path.join(outside, 'secret.txt')))
+  denied(() => fs.lstatSync(path.join(outside, 'secret.txt')))
+  denied(() => fs.accessSync(path.join(outside, 'secret.txt')))
+  // 其它变体也一样拦。
+  denied(() => fs.lstatSync('/etc/hosts'))
+  denied(() => fs.createReadStream('/etc/hosts'))
+  denied(() => fs.opendirSync('/etc'))
+  await assert.rejects(fs.promises.open('/etc/hosts', 'r'), error => error.code === 'EACCES')
+  // 句柄的方法不接收路径：传个路径字符串进去是参数错误（Node 自己报 TypeError），和护栏无关。
+  const opened = await fs.promises.open('a.txt', 'r')
+  await assert.rejects(opened.readFile('/etc/hosts'), error => error.code !== 'EACCES' && !/file access scope/.test(error.message))
+  await opened.close()
+  // 写文件工具的写法：打开句柄再写内容。内容以 / 开头（JS 的 // 注释、CSS 的 /* 注释、看起来像路径的文字）绝不能被当成路径拒掉。
+  // 2026-12-05 用户在 P26 上做 PDF 时撞到：9 次 Write 失败，报错里的「路径」是文件正文。
+  for (const content of contents) {
+    const writer = await fs.promises.open('content-test.txt', 'w')
+    await writer.writeFile(content)
+    await writer.close()
+    assert.equal(fs.readFileSync('content-test.txt', 'utf8'), content)
+    const appender = await fs.promises.open('content-test.txt', 'a')
+    await appender.appendFile(appended)
+    await appender.close()
+    assert.equal(fs.readFileSync('content-test.txt', 'utf8'), content + appended)
+    fs.rmSync('content-test.txt')
+  }
+  // shell：工作区里的命令照常跑。
+  const fine = spawnSync('bash', ['-c', 'echo ok'], { encoding: 'utf8' })
+  assert.equal(fine.status, 0, fine.stderr)
+  assert.equal(fine.stdout.trim(), 'ok')
+  const login = spawnSync('bash', ['-c', '-l', 'echo ok2'], { encoding: 'utf8' })
+  assert.equal(login.stdout.trim(), 'ok2', login.stderr)
+  const nested = spawnSync('bash', ['-c', 'cd sub 2>/dev/null; ls'], { encoding: 'utf8' })
+  assert.notEqual(nested.status, 126)
+  // shell：越界的命令不执行，退出码 126，原因在标准错误里。
+  for (const command of ['ls /sdcard/DCIM', 'echo hi > /sdcard/x.txt', 'cat ${downloads.replace('Download', 'DCIM')}/a.jpg', 'cat ${path.join(appDir, 'files', 'engine', 'main.mjs')}']) {
+    const refused = spawnSync('bash', ['-c', command], { encoding: 'utf8' })
+    assert.equal(refused.status, 126, command + ' → ' + JSON.stringify(refused))
+    assert.match(refused.stderr, /文件访问范围/)
+    assert.equal(refused.stdout, '')
+  }
+  const allowed = spawnSync('bash', ['-c', 'echo hi > in.txt; cat in.txt'], { encoding: 'utf8' })
+  assert.equal(allowed.stdout.trim(), 'hi', allowed.stderr)
+  // 长得像路径但不是路径：脚本里的正则、安卓上不存在的 /tmp（开发机上用同样不存在的目录名代替）。必须原样执行。
+  for (const [command, expected] of allowedCommands) {
+    const result = spawnSync('bash', ['-c', command], { encoding: 'utf8' })
+    assert.equal(result.status, 0, command + ' → ' + result.stderr)
+    assert.equal(result.stdout.trim(), expected, command + ' → ' + JSON.stringify(result.stdout))
+  }
+  // 异步的 spawn 也一样。
+  const pending = require('node:child_process').spawn('bash', ['-c', 'ls /sdcard'], { cwd: workspace })
+  const err = await new Promise(resolve => {
+    let text = ''
+    pending.stderr.setEncoding('utf8')
+    pending.stderr.on('data', chunk => { text += chunk })
+    pending.on('close', code => resolve({ code, text }))
+  })
+  assert.equal(err.code, 126)
+  assert.match(err.text, /文件访问范围/)
+  // Root 权限开了之后：su 包装的命令剥掉 su 前缀再检查——内层命令在范围内就放行，范围外照拒，
+  // 灾难命令（命令底线）照拦。su 只是提权，不是免检。
+  // 放行断言只看「护栏没拦」（退出码不是 126）：开发机上 su 可能真的存在（root 测试机）也可能要密码，
+  // 真 su 跑起来认证失败是 su 自己的事，不是护栏的事。
+  if (process.env.QCODE_ROOT === '1') {
+    const rootOk = spawnSync('bash', ['-c', 'su -c "echo root-ok"'], { encoding: 'utf8' })
+    assert.notEqual(rootOk.status, 126, 'su -c 应被护栏放行 → ' + JSON.stringify(rootOk))
+    const rootRefused = spawnSync('bash', ['-c', 'su -c "ls /sdcard/DCIM"'], { encoding: 'utf8' })
+    assert.equal(rootRefused.status, 126, 'su -c 范围外照拒 → ' + JSON.stringify(rootRefused))
+    assert.match(rootRefused.stderr, /文件访问范围/)
+    const rootFloor = spawnSync('/bin/bash', ['-c', 'su -c "rm -rf /sdcard"'], { encoding: 'utf8', env: { ...process.env, PATH: '/no-commands-here' } })
+    assert.equal(rootFloor.status, 126, 'su -c 灾难命令照拦 → ' + JSON.stringify(rootFloor))
+    assert.match(rootFloor.stderr, /命令底线/)
+    // 2026-12-08 加固（社区调研：Magisk su 参数 + 护栏放行 su 的先例）：rootUnwrap 认前缀包装
+    // （env / command）和 Magisk 扩展参数（--preserve-environment / -mm / -g <组>）。
+    // 这些写法的内层命令在范围内，rootUnwrap 剥掉 su 前缀后应放行（status ≠ 126）。
+    // 漏剥的话 su 前缀被当命令文本，offendingPath 扫到内层路径会误拦（downloads 档）。
+    const bypassCases = [
+      ['su --preserve-environment -c "echo root-ok"', 'Magisk 保留环境变量开关'],
+      ['su -mm -g system -c "echo root-ok"', 'Magisk 挂载命名空间 + 主组'],
+      ['env su -c "echo root-ok"', 'env 前缀包装'],
+      ['command su -c "echo root-ok"', 'command 前缀包装'],
+    ]
+    for (const [cmd, label] of bypassCases) {
+      const r = spawnSync('bash', ['-c', cmd], { encoding: 'utf8' })
+      assert.notEqual(r.status, 126, label + ' 应被 rootUnwrap 剥前缀后放行 → ' + JSON.stringify(r))
+    }
+    // 绕过面 + 灾难命令：env su -c 包灾难命令，rootUnwrap 剥前缀后内层照拦（su 只提权不免检）。
+    const bypassFloor = spawnSync('/bin/bash', ['-c', 'env su -c "rm -rf /sdcard"'], { encoding: 'utf8', env: { ...process.env, PATH: '/no-commands-here' } })
+    assert.equal(bypassFloor.status, 126, 'env su -c 灾难命令照拦 → ' + JSON.stringify(bypassFloor))
+    assert.match(bypassFloor.stderr, /命令底线/)
+  }
+  console.log('child ok')
+})().catch(error => {
+  console.log('child failed: ' + (error && error.stack || error))
+  process.exit(1)
+})`
+const toolScript = `
+'use strict'
+const fs = require('node:fs')
+const path = require('node:path')
+const { spawnSync } = require('node:child_process')
+const assert = require('node:assert/strict')
+const [workspace, appDir, outside, downloads] = ${JSON.stringify([workspace, appDir, outside, downloads])}
+const denied = fn => assert.throws(fn, error => error.code === 'EACCES' && /file access scope/.test(error.message))
+const deniedAsync = fn => assert.rejects(fn, error => error.code === 'EACCES' && /file access scope/.test(error.message))
+const missing = (fn, what) => assert.throws(fn, error => error.code === 'ENOENT' && error.errno === -2 && error.syscall === what && !/file access scope/.test(error.message))
+const missingAsync = (fn, what) => assert.rejects(fn, error => error.code === 'ENOENT' && error.syscall === what)
+process.chdir(workspace)
+;(async () => {
+  // 范围内：读写照常。
+  assert.equal(fs.readFileSync('a.txt', 'utf8'), 'in workspace')
+  assert.ok(fs.statSync('a.txt').isFile())
+  assert.ok(fs.lstatSync('.').isDirectory())
+  fs.accessSync('a.txt')
+  fs.writeFileSync('t.txt', 'x')
+  fs.rmSync('t.txt')
+  assert.equal(fs.existsSync('a.txt'), true)
+  assert.equal(fs.existsSync('no-such.txt'), false)
+  // 范围内不存在的文件：和普通 Node 一样，真的报不存在。
+  assert.throws(() => fs.statSync('no-such.txt'), error => error.code === 'ENOENT')
+  // 范围外的文件：问在不在，一律「不存在」。在的和不在的回答必须一模一样——探不出范围外有没有某个文件。
+  const existing = path.join(outside, 'secret.txt')
+  const absent = path.join(outside, 'no-such.txt')
+  for (const p of [existing, absent]) {
+    for (const [what, sync, async] of [['stat', () => fs.statSync(p), () => fs.promises.stat(p)], ['lstat', () => fs.lstatSync(p), () => fs.promises.lstat(p)], ['access', () => fs.accessSync(p), () => fs.promises.access(p)]]) {
+      missing(sync, what)
+      await missingAsync(async, what)
+      // 回调版：错误经回调送来，不同步抛（vite 找 tsconfig.json 的 tsconfck 就是这么写的）。
+      let threw = null
+      let answered = null
+      try { fs[what](p, (error, value) => { answered = error || value }) } catch (error) { threw = error }
+      assert.equal(threw, null, what + ' 同步抛了：' + (threw && threw.message))
+      await new Promise(resolve => setImmediate(resolve))
+      assert.ok(answered && answered.code === 'ENOENT', what + ' 没有经回调回答「不存在」')
+    }
+    assert.equal(fs.existsSync(p), false)
+  }
+  // 两者的错误文字只差路径：不能靠文字、errno 之类分辨。
+  const text = p => { try { fs.statSync(p) } catch (error) { return error.message.replace(p, '<path>') } }
+  assert.equal(text(existing), text(absent))
+  // 范围外的文件：读、写、打开、列目录、解析链接照旧拒绝，并说明原因（在的和不在的都一样）。
+  for (const p of [existing, absent]) {
+    denied(() => fs.readFileSync(p))
+    denied(() => fs.writeFileSync(p, 'x'))
+    denied(() => fs.openSync(p, 'r'))
+    denied(() => fs.openSync(p, 'w'))
+    denied(() => fs.createReadStream(p))
+    denied(() => fs.realpathSync(p))
+    denied(() => fs.readlinkSync(p))
+    await deniedAsync(() => fs.promises.readFile(p))
+    await deniedAsync(() => fs.promises.open(p, 'r'))
+    await deniedAsync(() => fs.promises.open(p, 'w'))
+    await deniedAsync(() => fs.promises.readFile(p, 'utf8'))
+  }
+  denied(() => fs.readdirSync(outside))
+  denied(() => fs.opendirSync(outside))
+  denied(() => fs.mkdirSync(path.join(outside, 'x')))
+  // 目录的只读探测照旧放行（哪里都一样）：ZCode 解析路径时会一路往上查看父目录。
+  assert.ok(fs.statSync(outside).isDirectory())
+  assert.ok(fs.lstatSync(outside).isDirectory())
+  assert.ok(fs.statSync('/etc').isDirectory())
+  assert.equal(fs.existsSync(outside), true)
+  assert.equal(typeof fs.realpathSync.native('/etc'), 'string')
+  // 受保护的目录：读放行，写拒绝。
+  assert.equal(fs.readFileSync(path.join(appDir, 'files', 'engine', 'main.mjs'), 'utf8'), '// engine')
+  assert.ok(fs.statSync(path.join(appDir, 'files', 'engine', 'main.mjs')).isFile())
+  denied(() => fs.writeFileSync(path.join(appDir, 'files', 'engine', 'evil.cjs'), 'x'))
+  // 受保护目录里不存在的文件：问在不在放行，报的是真的「不存在」（不是护栏的回答）。
+  assert.throws(() => fs.statSync(path.join(appDir, 'files', 'engine', 'evil.cjs')), error => error.code === 'ENOENT' && !/file access scope/.test(error.message))
+  // 内置 Python 的运行时和随包带的包（files/chaquopy、files/chaquopy-ext）：和 Python 那一侧的护栏一样只许读——
+  // 不然模型能把一个 .py / .so 写进去，Python 下次 import 的就是它（2026-12-07 补）。
+  const site = path.join(appDir, 'files', 'chaquopy-ext', 'site')
+  assert.equal(fs.readFileSync(path.join(site, 'PIL.py'), 'utf8'), '# pil')
+  assert.ok(fs.statSync(site).isDirectory())
+  denied(() => fs.writeFileSync(path.join(site, 'evil.py'), 'x'))
+  denied(() => fs.appendFileSync(path.join(site, 'PIL.py'), 'import os'))
+  denied(() => fs.mkdirSync(path.join(site, 'evil')))
+  denied(() => fs.rmSync(path.join(site, 'PIL.py')))
+  assert.equal(fs.readFileSync(path.join(site, 'PIL.py'), 'utf8'), '# pil')
+  // 经符号链接绕出去：读、写照旧拒绝。
+  denied(() => fs.readFileSync('link/secret.txt'))
+  await deniedAsync(() => fs.promises.writeFile('link/new.txt', 'x'))
+  // 工具里常见的「往上层找配置文件」：一路问到根目录，不会因为被拒而中断，也找不到。
+  const name = 'tsconfig.json'
+  let dir = process.cwd()
+  for (;;) {
+    if (fs.existsSync(path.join(dir, name))) throw new Error('不应该找到')
+    const parent = path.dirname(dir)
+    if (parent === dir) break
+    dir = parent
+  }
+  const found = await new Promise((resolve, reject) => {
+    const walk = current => fs.stat(path.join(current, name), (error, st) => {
+      if (st && st.isFile()) return resolve(path.join(current, name))
+      if (error.code !== 'ENOENT') return reject(error)
+      const parent = path.dirname(current)
+      if (parent === current) return resolve(null)
+      walk(parent)
+    })
+    walk(process.cwd())
+  })
+  assert.equal(found, null)
+  // shell：范围内的命令照常跑；范围外路径的命令照旧拒绝并说明原因；命令底线拦灾难命令。
+  const fine = spawnSync('bash', ['-c', 'echo ok'], { encoding: 'utf8' })
+  assert.equal(fine.stdout.trim(), 'ok')
+  const cleaned = spawnSync('bash', ['-c', 'mkdir -p sub/x && rm -rf sub && echo cleaned'], { encoding: 'utf8' })
+  assert.equal(cleaned.stdout.trim(), 'cleaned', cleaned.stderr)
+  for (const command of ['ls /sdcard/DCIM', 'echo hi > /sdcard/x.txt']) {
+    const refused = spawnSync('bash', ['-c', command], { encoding: 'utf8' })
+    assert.equal(refused.status, 126, command + ' → ' + JSON.stringify(refused))
+    assert.match(refused.stderr, /文件访问范围/)
+    assert.equal(refused.stdout, '')
+  }
+  // 命令底线的用例放在「找不到外部命令」的环境里执行（PATH 指向不存在的目录）：底线按命令文本判定，结果不变；
+  // 万一没拦住，bash 也只会报找不到命令（见 test-hardline.cjs 第 4 部分开头）。
+  const floor = spawnSync('/bin/bash', ['-c', 'rm -rf ' + downloads], { encoding: 'utf8', env: { ...process.env, PATH: '/no-commands-here' } })
+  assert.equal(floor.status, 126)
+  assert.match(floor.stderr, /命令底线/)
+  assert.equal(floor.stdout, '')
+  console.log('tool child ok')
+})().catch(error => {
+  console.log('tool child failed: ' + (error && error.stack || error))
+  process.exit(1)
+})
+`
+const storageScript = `
+'use strict'
+const fs = require('node:fs')
+const path = require('node:path')
+const { spawnSync } = require('node:child_process')
+const assert = require('node:assert/strict')
+const [workspace, appDir, downloads] = ${JSON.stringify([workspace, appDir, downloads])}
+process.chdir(workspace)
+// 「整个存储」那一档没有范围护栏：范围外的文件读得到，范围外的路径写进命令也照常执行。
+assert.equal(typeof fs.readFileSync('/etc/hosts', 'utf8'), 'string')
+assert.equal(typeof fs.statSync('/etc/hosts'), 'object')
+const listing = spawnSync('bash', ['-c', 'echo /etc/hosts'], { encoding: 'utf8' })
+assert.equal(listing.status, 0, listing.stderr)
+assert.equal(listing.stdout.trim(), '/etc/hosts')
+assert.equal(fs.readFileSync(path.join(appDir, 'files', 'engine', 'main.mjs'), 'utf8'), '// engine')
+// 命令底线照样拦（放在找不到外部命令的环境里执行，万一没拦住也无害）。
+const floor = spawnSync('/bin/bash', ['-c', 'rm -rf ' + downloads], { encoding: 'utf8', env: { ...process.env, PATH: '/no-commands-here' } })
+assert.equal(floor.status, 126, JSON.stringify(floor))
+assert.match(floor.stderr, /命令底线/)
+console.log('storage child ok')
+`
+const childEnv = extra => ({
+  ...process.env, QCODE_FILE_GUARD_DRY: '', QCODE_FILE_GUARD_ROOTS: 'sdcard,storage,data', QCODE_APP_DIR: appDir, HOME: home, TMPDIR: path.join(root, 'tmp'),
+  ...extra,
+})
+function runChild(label, env, args) {
+  const child = spawnSync(process.execPath, ['--require', guardPath, ...args], { encoding: 'utf8', env })
+  if (child.error) throw child.error
+  if (child.status !== 0) {
+    console.log(`${label}的子进程失败（退出码 ${child.status}）：\n${child.stdout}${child.stderr}`)
+    process.exit(1)
+  }
+  return child
+}
+
+// 智能体自己的进程：护栏靠启动参数认出来——入口是 …/agent/zcode.cjs、参数里有 app-server（和 engine/main.mjs 起智能体的写法一样）。
+// 入口放在 App 目录里（范围内）：Node 加载主脚本之前会先解析它的真实路径，这一步也要过护栏——手机上入口在 files/engine 里，同理。
+const agentEntry = path.join(appDir, 'agent', 'zcode.cjs')
+fs.mkdirSync(path.dirname(agentEntry), { recursive: true })
+fs.writeFileSync(agentEntry, agentScript)
+const agent = runChild('智能体进程', childEnv({ QCODE_FILE_SCOPE: 'downloads' }), [agentEntry, 'app-server', '--stdio'])
+assert.match(agent.stdout, /child ok/)
+assert.match(agent.stderr, /file-guard: installed \(scope downloads, host agent, command floor on\)/)
+assert.match(agent.stderr, /file-guard: refused a shell command touching \/sdcard\/DCIM/)
+passed++
+
+test('模型命令起的子进程：范围外的文件「问在不在」一律回答不存在，其余照旧', () => {
+  const tool = runChild('子进程', childEnv({ QCODE_FILE_SCOPE: 'downloads' }), ['-e', toolScript])
+  assert.match(tool.stdout, /tool child ok/)
+  assert.match(tool.stderr, /file-guard: installed \(scope downloads, host tool, command floor on\)/)
+  // 光改入口的名字不算：同一个脚本当普通脚本起（入口不是 …/zcode.cjs），就是子进程的做法。
+  const plain = path.join(appDir, 'agent', 'plain.cjs')
+  fs.copyFileSync(agentEntry, plain)
+  const asTool = spawnSync(process.execPath, ['--require', guardPath, plain, 'app-server', '--stdio'], { encoding: 'utf8', env: childEnv({ QCODE_FILE_SCOPE: 'downloads' }) })
+  assert.notEqual(asTool.status, 0)
+  assert.match(asTool.stderr, /host tool/)
+})
+
+test('引擎自己起的其它进程（MCP 服务器、pnpm 和构建工具的入口）也按智能体进程对待', () => {
+  // 入口在引擎目录里的进程是给模型用的工具，不是模型用命令起的子进程：范围外的文件照旧拒绝并说明原因
+  // （2026-12-07 查明：当成子进程的话，read_document 读范围外的文件会报「文件不存在」，把真正的原因藏起来）。
+  // 智能体脚本断言工作区里的文件一模一样（它跑在子进程用例之后，那边的用例往工作区里写过文件），先复位。
+  for (const name of fs.readdirSync(workspace)) if (name !== 'a.txt' && name !== 'link') fs.rmSync(path.join(workspace, name), { recursive: true, force: true })
+  const engine = path.join(appDir, 'files', 'engine', 'probe')
+  fs.mkdirSync(path.join(engine, 'documents'), { recursive: true })
+  const mcpEntry = path.join(engine, 'documents', 'server.cjs')
+  fs.writeFileSync(mcpEntry, agentScript)
+  // 引擎目录按「另一种写法」给：macOS 的临时目录 /var/… 是 /private/var/… 的链接，和手机上 /data/user/0 → /data/data 是同一种情况，两种写法都要认得出。
+  const alias = root.includes('/private/var/') ? root.replace('/private/var/', '/var/') : root
+  const mcp = runChild('引擎目录里的入口', childEnv({ QCODE_FILE_SCOPE: 'downloads', ZCODE_ENGINE_DIR: path.join(alias, 'app', 'files', 'engine', 'probe') }), [mcpEntry])
+  assert.match(mcp.stdout, /child ok/)
+  assert.match(mcp.stderr, /host agent, command floor on/)
+  // 入口不在引擎目录里（引擎目录指到了别处）：还是子进程。
+  const elsewhere = spawnSync(process.execPath, ['--require', guardPath, mcpEntry], { encoding: 'utf8', env: childEnv({ QCODE_FILE_SCOPE: 'downloads', ZCODE_ENGINE_DIR: path.join(appDir, 'elsewhere') }) })
+  assert.notEqual(elsewhere.status, 0)
+  assert.match(elsewhere.stderr, /host tool/)
+})
+
+test('整个存储那一档：没有范围护栏（命令底线见 test-hardline.cjs）', () => {
+  const wide = runChild('整个存储', childEnv({ QCODE_FILE_SCOPE: 'storage' }), ['-e', storageScript])
+  assert.match(wide.stdout, /storage child ok/)
+  assert.match(wide.stderr, /file-guard: installed \(scope storage, no path limits, host tool, command floor on\)/)
+})
+
+test('Root 权限开关：su 包装的命令剥掉 su 前缀再检查', () => {
+  // 前面的 agent 用例往工作区里写过 in.txt 等文件：root 用例再跑一遍 agentScript 之前先复位（和 MCP 用例同一做法）。
+  for (const name of fs.readdirSync(workspace)) if (name !== 'a.txt' && name !== 'link') fs.rmSync(path.join(workspace, name), { recursive: true, force: true })
+  // 开关开着（QCODE_ROOT=1）：su -c 包着的命令按内层内容判——范围内放行、范围外照拒、灾难命令照拦。
+  const rootAgent = runChild('root 智能体', childEnv({ QCODE_FILE_SCOPE: 'downloads', QCODE_ROOT: '1' }), [agentEntry, 'app-server', '--stdio'])
+  assert.match(rootAgent.stdout, /child ok/)
+  assert.match(rootAgent.stderr, /file-guard: installed \(scope downloads, host agent, command floor on, root on\)/)
+  // 开关关着（默认）：su -c 包着的范围外命令照拒（su 前缀不剥，整体扫描照样扫到 /sdcard/DCIM）。
+  const offAgent = runChild('root 关的智能体', childEnv({ QCODE_FILE_SCOPE: 'downloads' }), [agentEntry, 'app-server', '--stdio'])
+  assert.match(offAgent.stdout, /child ok/)
+  assert.match(offAgent.stderr, /file-guard: installed \(scope downloads, host agent, command floor on\)/)
+  assert.doesNotMatch(offAgent.stderr, /root on/)
+})
+
+// 拦截日志必须真的写出来：子进程里拦了那么多次，一条都不能少。2026-12-05 在 P26 上查明它一直没写——护栏把自己拦掉了。
+const guardLogText = fs.readFileSync(path.join(appDir, 'files', 'logs', 'file-guard.log'), 'utf8')
+assert.match(guardLogText, /shell command touching \/sdcard\/DCIM/)
+assert.match(guardLogText, /\bfs open '\/etc\/hosts'/)   // 记的是去掉 Sync 后缀的调用名
+assert.ok(guardLogText.split('\n').filter(line => /^\d{4}-\d{2}-\d{2}T/.test(line)).length >= 10, '拦截记录少于 10 行：' + guardLogText)
+// 子进程里「回答不存在」的那些也记了一笔（probe），和真正的拒绝（fs）分得开。
+assert.match(guardLogText, /probe stat '.*secret\.txt' \(out of scope, answered as missing\)/)
+fs.rmSync(root, { recursive: true, force: true })
+passed++
+
+console.log(`ok：${passed} 组检查全部通过`)

@@ -1,0 +1,78 @@
+{
+  "unit": "rust-file-guard-api.mjs",
+  "files": 3,
+  "fingerprint": "bf2590aba2a3aec3",
+  "file_sha256": {
+    "file-guard.cjs": "77d4c65a3aad8b34bb0987a5b40465441d69b0b48a4b0ec23c783dccaf40e741",
+    "hardline.cjs": "e9f4903ff6f4d2215e070f851ed86a03f4301fb64b090cc18dc6e02f18118436",
+    "rust-file-guard-api.mjs": "3371e34a916721b93207f45fa4afac640dc3d14bf28a3c0d93b332fb5f0766c3"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "Asia/Shanghai"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": "zh_CN.UTF-8",
+    "LC_MESSAGES": null,
+    "LANG": "zh_CN.UTF-8"
+  },
+  "cases": 79,
+  "cases_hash": "c24c4d4fddeb0826",
+  "coverage": {
+    "lines": 769,
+    "reached": 404,
+    "files": [
+      {
+        "file": "file-guard.cjs",
+        "lines": 751,
+        "reached": 386,
+        "missed": "48-55, 74-75, 145-151, 191-198, 287-294, 296-304, 335-348, 351-361, 429-435, 478-487, 493-496, 514-549, 551-552, 554-565, 567-588, 590-592, 594-620, 622-630, 632-635, 637-656, 658-661, 663-665, 667-676, 678-730, 732-736, 738-740, 742-743, 745-758, 760-798, 800-808"
+      },
+      {
+        "file": "rust-file-guard-api.mjs",
+        "lines": 18,
+        "reached": 18,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 79,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "file-guard.cjs",
+    "rust-file-guard-api.mjs"
+  ],
+  "runtime": {
+    "program": "node",
+    "version": "v22.22.1",
+    "v8": "12.4.254.21-node.35",
+    "icu": "78.2",
+    "unicode": "17.0",
+    "tz": "2025c",
+    "cldr": "48.0",
+    "intl_locale": "zh-CN"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "/home/zealotq/WorkBuddy/2026-12-08-07-54-45/erhai-inherit/zcode-P26/engine/rust/file-guard-rs",
+      "--inputs",
+      "/home/zealotq/WorkBuddy/2026-12-08-07-54-45/erhai-inherit/zcode-P26/engine/rust/file-guard-rs/inputs.jsonl",
+      "--count",
+      "0",
+      "--messages"
+    ],
+    "cwd": ".."
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "unit": "hardline.cjs",
+  "files": 1,
+  "fingerprint": "b6df133b225c865f",
+  "file_sha256": {
+    "hardline.cjs": "e9f4903ff6f4d2215e070f851ed86a03f4301fb64b090cc18dc6e02f18118436"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "Asia/Shanghai"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": "zh_CN.UTF-8",
+    "LC_MESSAGES": null,
+    "LANG": "zh_CN.UTF-8"
+  },
+  "cases": 842,
+  "cases_hash": "7b471ecfdcfa2005",
+  "coverage": {
+    "lines": 721,
+    "reached": 297,
+    "files": [
+      {
+        "file": "hardline.cjs",
+        "lines": 721,
+        "reached": 297,
+        "missed": "84-86, 103-129, 192-196, 208-212, 243-248, 250-252, 255-269, 272-274, 290-292, 294-337, 339-351, 357-375, 377-379, 382-390, 393-397, 408-440, 443-451, 453-518, 520-617, 620-627, 634-641, 692-701, 704-713, 722-735, 753-757"
+      }
+    ]
+  },
+  "generated": 842,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "hardline.cjs"
+  ],
+  "runtime": {
+    "program": "node",
+    "version": "v22.22.1",
+    "v8": "12.4.254.21-node.35",
+    "icu": "78.2",
+    "unicode": "17.0",
+    "tz": "2025c",
+    "cldr": "48.0",
+    "intl_locale": "zh-CN"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "/home/zealotq/WorkBuddy/2026-12-08-07-54-45/erhai-inherit/zcode-P26/engine/rust/hardline-rs",
+      "--from-tests",
+      "--messages",
+      "--",
+      "node",
+      "/home/zealotq/WorkBuddy/2026-12-08-07-54-45/erhai-inherit/zcode-P26/tools/test-hardline.cjs"
+    ],
+    "cwd": ".."
+  }
+}

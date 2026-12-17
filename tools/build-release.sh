@@ -1,0 +1,72 @@
+#!/bin/bash
+# 构建正式签名的 APK，输出到 dist/qcode-v<版本>.apk。
+#   tools/build-release.sh             重新构建 ZCode、打包引擎、编正式包
+#   tools/build-release.sh --no-engine 跳过 ZCode 构建与引擎打包
+#   tools/build-release.sh --no-engine --diagnostic 诊断包（正式钥匙签、打开调试开关），只给自己排查用
+# 签名密钥在 ~/.zcode-p26/（不放进项目目录）。固定用这把钥匙，之后的升级安装才能保留数据：
+# 用户直接点新的 APK 就是覆盖更新，登录、设置、任务都还在。这个脚本为此做三件事（用户 2026-12-04 的要求，docs/01 第 49 条）：
+#   1. 内部版本号（系统看不到的那串数字）每次出包都变大，记在 ~/.zcode-p26/last-version-code；
+#   2. 出包后核对 APK 的签名指纹和 ~/.zcode-p26/release-cert.sha256 里记下的是不是同一个，不一样就把这个包删掉、报错；
+#   3. 正式包没有正式签名就构建失败（在 app/build.gradle.kts 里）。
+set -eu
+source "$(dirname "$0")/env.sh"
+# --diagnostic：出「诊断包」（正式钥匙签、打开调试开关），文件名带 -diagnostic，只给自己排查用，不发给用户。
+DIAG=()
+for arg in "$@"; do [ "$arg" = "--diagnostic" ] && DIAG=(-Pzcode.diagnostic=true); done
+cd "$ZCODE_ROOT"
+SIGN="$HOME/.zcode-p26/signing.env"
+if [ ! -f "$SIGN" ]; then echo "缺少签名配置：$SIGN"; exit 1; fi
+set -a
+# shellcheck disable=SC1090
+source "$SIGN"
+set +a
+# 护栏 Rust 交叉编译（A2）：同 dev-cycle——jniLibs .so 落位 + SHA256SUMS 更新。
+# 必须在 build-engine 之前：engine-version.txt 的 guard-rust 标记读 .so 的 sha。
+bash tools/build-guard-so.sh || exit 1
+if [ "${1:-}" != "--no-engine" ]; then
+  node engine/build-engine.mjs
+fi
+# 打进 APK 的 bash 必须是补丁版（否则裸命令会让整个 bash 被系统杀掉，见 tools/patch-bash.py）：
+# 没打过就先打；是别的二进制就直接失败，不出包。
+python3 -I tools/patch-bash.py
+# 自带的 esbuild 程序（Vite、vitest 要用）：文件、钉死的版本和校验值对不上就不出包（见 tools/fetch-esbuild.mjs）。
+node tools/fetch-esbuild.mjs --check
+# Rust 门禁（v24 rust 化完善方案阶段 1.4）：46 组护栏套件 + 录制可信（map --check）+ 打包链路守卫，不过不出包。
+bash tools/rust-gate.sh || exit 1
+# 内部版本号：今天的日期加两位序号（2026120401），同一天再出一次就加一。只在构建成功之后才记下来。
+state="$HOME/.zcode-p26/last-version-code"
+today=$(date +%Y%m%d)
+last=$(cat "$state" 2>/dev/null || echo 0)
+if [ "${last:0:8}" = "$today" ]; then code=$((last + 1)); else code="${today}01"; fi
+
+cd android
+./gradlew :app:assembleRelease --console=plain \
+  -Pzcode.versionCode="$code" \
+  -Pzcode.signing.storeFile="$ZCODE_SIGNING_STORE_FILE" \
+  -Pzcode.signing.storePassword="$ZCODE_SIGNING_STORE_PASSWORD" \
+  -Pzcode.signing.keyAlias="$ZCODE_SIGNING_KEY_ALIAS" \
+  -Pzcode.signing.keyPassword="$ZCODE_SIGNING_KEY_PASSWORD" ${DIAG[@]+"${DIAG[@]}"}
+version=$(sed -nE 's/.*versionName = "([^"]+)".*/\1/p' app/build.gradle.kts | head -1)
+mkdir -p ../dist
+out="../dist/qcode-v${version}$([ ${#DIAG[@]} -gt 0 ] && echo -diagnostic || true).apk"
+cp app/build/outputs/apk/release/app-release.apk "$out"
+echo "$code" > "$state"
+
+# 核对签名指纹：从 SDK 的 build-tools 里找 apksigner。
+sdk=$(sed -nE 's/^sdk.dir=(.*)/\1/p' local.properties | tr -d '\r')
+apksigner=$(ls "$sdk"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
+if [ -z "$apksigner" ]; then echo "找不到 apksigner（$sdk/build-tools），没法核对签名；这个包先不要发出去。"; exit 1; fi
+fingerprint=$("$apksigner" verify --print-certs "$out" | grep -m1 -i 'certificate SHA-256 digest' | sed -E 's/.*digest: *//')
+pinned="$HOME/.zcode-p26/release-cert.sha256"
+if [ ! -f "$pinned" ]; then
+  echo "$fingerprint" > "$pinned"
+  echo "第一次出正式包：已把这把钥匙的签名指纹记在 $pinned"
+  echo "请把 ~/.zcode-p26/ 里的 zcode-p26.keystore 和 signing.env 另存到安全的地方——钥匙丢了或换了，已经装了旧版的用户就覆盖不了更新。"
+fi
+if [ -z "$fingerprint" ] || [ "$fingerprint" != "$(cat "$pinned")" ]; then
+  rm -f "$out"
+  echo "签名指纹和 $pinned 里记下的不一样，已删掉这个包（不是同一把钥匙签的包发出去，用户就装不上覆盖更新）。"; exit 1
+fi
+# 变量名后面紧跟中文时要加花括号：macOS 自带的旧 bash 会把多字节字符当成变量名的一部分。
+echo "已生成 ${out}（内部版本号 ${code}，签名指纹核对通过）"
+shasum -a 256 "$out" | sed -E 's|  .*/|  |'

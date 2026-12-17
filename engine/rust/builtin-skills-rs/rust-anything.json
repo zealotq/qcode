@@ -1,0 +1,49 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "builtin-skills.mjs",
+  "language": "ts",
+  "kind": "napi",
+  "crate_name": "builtin-skills-rs",
+  "exports": [
+    {
+      "name": "builtinSkills",
+      "file": "builtin-skills.mjs",
+      "line": 30,
+      "params": [
+        {
+          "name": "engineDir",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "installBuiltinSkills",
+      "file": "builtin-skills.mjs",
+      "line": 45,
+      "params": [
+        {
+          "name": "arg0",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true
+}

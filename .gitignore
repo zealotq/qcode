@@ -1,0 +1,53 @@
+# 上游 ZCode 的源码：另一个开源仓库，仓库里不带。构建前自己 clone 到这里。
+/upstream/
+
+# 依赖和构建缓存
+node_modules/
+__pycache__/
+*.pyc
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/local.properties
+/engine/.build/
+/engine/.cache/
+
+# 构建产物：安装包用 GitHub Releases 分发，引擎包由 tools/build-release.sh 重新生成
+/dist/
+/engine/out/
+*.apk
+*.aab
+
+# 开发机上的工具链（Node 等）
+/tools/node-*/
+
+# 凭据和系统文件
+*.key
+*.pem
+*.jks
+*.keystore
+.env
+.env.*
+**/credentials.json
+.DS_Store
+.idea/
+*.iml
+
+# 构建时留下的日志
+/engine/logs/
+
+# Q25 版的素材：LibTV 生成的原图（每个 2MB）和字体原件（8MB）不进仓库，需要时按 docs/03「贴图和字体」重新生成或下载
+/素材/raw/
+/素材/fonts/*.ttf
+
+# LibTV 命令行在本目录的绑定（画布是哪个）
+/.libtv/
+/upstream
+
+# rust-anything 构建产物（A2）：cargo target/ + host .node（gate/diff 现编）。
+# 录制与 gate 状态（.rust-anything/：tests.json 基线、last-bench、diff-history）进仓库。
+engine/rust/*/target/
+engine/rust/*/*.node
+
+# 分支存档（qcode-lite 拆分前的旧分支快照，264M，不进仓库）
+/.branch-archive/

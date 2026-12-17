@@ -1,0 +1,37 @@
+diff --git a/apps/zcode-cli/packages/adapters/src/mcp/network.ts b/apps/zcode-cli/packages/adapters/src/mcp/network.ts
+index bdf7351c..b2b005a5 100644
+--- a/apps/zcode-cli/packages/adapters/src/mcp/network.ts
++++ b/apps/zcode-cli/packages/adapters/src/mcp/network.ts
+@@ -13,13 +13,31 @@ export function buildMcpStdioEnv(options: {
+ }): Record<string, string> {
+   const sourceEnv = options.env ?? process.env;
+   return prependRunningNodeDirectory(
+-    applyNetworkEgressEnv(sanitizeZCodeRuntimeEnv(filterStringEnv(sourceEnv)), {
++    applyNetworkEgressEnv(stripQcodeGuardPreloads(sanitizeZCodeRuntimeEnv(filterStringEnv(sourceEnv))), {
+       network: options.network,
+       sourceEnv,
+     }),
+   );
+ }
+ 
++/**
++ * QCode 的护栏预载（engine/patches/0004）：android-env.cjs 把 `--require=<engineDir>/file-guard.cjs`
++ * 塞进 NODE_OPTIONS，好让它继承给智能体进程和模型命令起的子进程。MCP 服务子进程
++ * （git/documents/openviking/browser/python）是纯工具服务、不跑模型命令，不需要文件护栏——
++ * 从它的 NODE_OPTIONS 里剥掉 file-guard 那一项，省每个 MCP 进程一份护栏加载。
++ * 只认含 `file-guard.cjs` 的 token，别处继承来的 NODE_OPTIONS 原样不动。
++ */
++function stripQcodeGuardPreloads(env: Record<string, string>): Record<string, string> {
++  const nodeOptions = env.NODE_OPTIONS;
++  if (!nodeOptions || !nodeOptions.includes("file-guard.cjs")) return env;
++  const stripped = nodeOptions
++    .split(/\s+/)
++    .filter((token) => !token.includes("file-guard.cjs"))
++    .join(" ")
++    .trim();
++  return stripped === nodeOptions ? env : { ...env, NODE_OPTIONS: stripped };
++}
++
+ export function createMcpTransportFetch(options: {
+   env?: NodeJS.ProcessEnv;
+   network?: NetworkEgressEnvPolicy;

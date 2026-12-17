@@ -1,0 +1,995 @@
+package com.qcode.zcode.ui
+
+import android.app.Application
+import android.util.Log
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.qcode.zcode.data.AccountStore
+import com.qcode.zcode.build.ApkInstaller
+import com.qcode.zcode.build.InstallFailure
+import com.qcode.zcode.data.Notice
+import com.qcode.zcode.data.LoginFlow
+import com.qcode.zcode.data.AppStore
+import com.qcode.zcode.data.CommandStore
+import com.qcode.zcode.data.ConfigBackup
+import com.qcode.zcode.data.DynamicWorkflowStore
+import com.qcode.zcode.data.McpStore
+import com.qcode.zcode.data.MemoryStore
+import com.qcode.zcode.data.HookStore
+import com.qcode.zcode.data.PluginStore
+import com.qcode.zcode.data.ProjectTreeStore
+import com.qcode.zcode.data.ProviderStore
+import com.qcode.zcode.data.SettingsScope
+import com.qcode.zcode.data.SettingsStore
+import com.qcode.zcode.data.str
+import com.qcode.zcode.data.ThemeMode
+import com.qcode.zcode.data.ConversationSession
+import com.qcode.zcode.data.SkillStore
+import com.qcode.zcode.data.SubagentStore
+import com.qcode.zcode.data.UiPrefs
+import com.qcode.zcode.data.UserInstructionsStore
+import com.qcode.zcode.data.SavedWorkflowStore
+import com.qcode.zcode.data.UsageStatsStore
+import com.qcode.zcode.data.jsonObj
+import com.qcode.zcode.engine.AdbController
+import com.qcode.zcode.engine.EngineController
+import com.qcode.zcode.engine.EngineModuleSwitch
+import com.qcode.zcode.engine.EnginePrefs
+import com.qcode.zcode.engine.FileAccessScope
+import com.qcode.zcode.engine.EnginePaths
+import com.qcode.zcode.engine.EngineState
+import com.qcode.zcode.notify.LoginNotifier
+import com.qcode.zcode.notify.TaskNotifier
+import com.qcode.zcode.notify.isRunning
+import com.qcode.zcode.rpc.ZCodeConnection
+import com.qcode.zcode.ui.composer.ComposerCatalog
+import com.qcode.zcode.ui.composer.ComposerStore
+import com.qcode.zcode.ui.composer.MentionItem
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import com.qcode.zcode.ui.panel.BrowserSession
+import com.qcode.zcode.ui.panel.BrowserFailure
+import com.qcode.zcode.ui.panel.BrowserTools
+import com.qcode.zcode.ui.panel.PluginUiHost
+import com.qcode.zcode.ui.panel.pluginUiHostContext
+import com.qcode.zcode.data.PluginUiSession
+import com.qcode.zcode.data.PluginUiTarget
+import com.qcode.zcode.data.objects
+import com.qcode.zcode.data.str
+import com.qcode.zcode.data.sub
+import com.qcode.zcode.ui.composer.MentionSources
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import com.qcode.zcode.ui.panel.browserLocalAccess
+import com.qcode.zcode.ui.panel.WhiteboardStore
+import com.qcode.zcode.ui.settings.AgentBehaviorSettings
+import com.qcode.zcode.ui.settings.SettingsSection
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+
+/**
+ * 整个应用共用的对象：引擎管理、与服务端的连接、数据仓库，以及少量界面状态。
+ * 放在 ViewModel 里，这样旋转屏幕等配置变化重建界面时它们都还在。
+ */
+class AppModel(private val application: Application) : ViewModel() {
+    /**
+     * 左侧 dock 上的六个页面（用户 2026-12-05 定）。登录页不在这里：它是盖在整屏上的（见 [loginPageOpen]）。
+     * 新建任务和项目列表是主界面的两页：前者的内容是 `AppStore.view` 的新建任务页，后者是一个打开的任务或任务列表。
+     */
+    enum class Page { NewTask, Projects, Workflows, Plugins, Settings, Account }
+
+    /**
+     * 项目列表页的三个标签页（用户 2026-12-05 定）：第一个是任务进行中的主界面（对话，加任务的信息流），
+     * 第二个是原来从旁边弹出来的浏览器和预览，第三个是文件和树图。
+     * 三者不同屏、只能切换；切换只换显示的内容，引擎、会话的订阅、浏览器里打开的页面都不受影响，
+     * 关掉其中一个也不停别的。
+     */
+    enum class ProjectTab { Conversation, Preview, Files }
+
+    /**
+     * 项目列表页第二、三个标签页里的面板（桌面版是右侧栏上的一排标签）。[tab] 是它在哪个标签页下面。
+     * 右侧终端栏和模型调用轨迹不做了（`docs/01` 第 50 条），变更对比也不做了（第 51 条）。
+     */
+    enum class Panel(val tab: ProjectTab) {
+        Browser(ProjectTab.Preview),
+        Preview(ProjectTab.Preview),
+        Files(ProjectTab.Files),
+        Treemapping(ProjectTab.Files),
+
+        /** 插件自己的界面（带界面的插件，比如 DeckCraft 的演示文稿编辑器）。当前会话里开着的每一面是「预览」标签页里的一个面板。 */
+        PluginUi(ProjectTab.Preview),
+    }
+
+    val engine = EngineController(application)
+
+    /**
+     * 「ADB 自调试」（fix11b）：App 侧 adb server 常驻 + mDNS 自动发现 + 配对 +
+     * WRITE_SECURE_SETTINGS 自提权，见 [AdbController]。声明在 init 之前：init 里要按开关自拉起。
+     */
+    val adb = AdbController(application)
+    val connection = ZCodeConnection(engine, viewModelScope)
+    val store = AppStore(engine, connection, EnginePaths.homeDir(application).path, viewModelScope)
+
+    /** 输入框面板要用的候选数据（技能、插件、子智能体目录，文件搜索）。 */
+    val catalog = ComposerCatalog(store, viewModelScope)
+
+    /** 每个输入框的草稿和附件：新建任务页一份，每个任务一份。 */
+    val composers = ComposerStore(viewModelScope)
+
+    /** 各个工作区的画板。 */
+    val whiteboards = WhiteboardStore()
+
+    /** 服务端设置的读写。设置页各页都用它；账号相关的几项（服务商区域、连接方式）也在这一份里。 */
+    val settings = SettingsStore(viewModelScope)
+
+    /** 检查更新（设置 → 通用最底下）：读 COS 上的清单、下载、交给系统安装器。和引擎无关，纯界面这一侧的事。 */
+    val updates = com.qcode.zcode.data.UpdateStore(application)
+
+    /** 内置 Python 的服务（:python 进程）：B 懒起（2026-12-11）——引擎 ready 时存下桥地址，
+     *  首次 python_run（桥写 files/home/.zcode/python-wanted）才绑，省 ~184MB 常驻。 */
+    private var pythonBound = false
+    private var pythonPort = 0
+    private var pythonToken = ""
+    private val pythonConnection = object : android.content.ServiceConnection {
+        override fun onServiceConnected(name: android.content.ComponentName?, service: android.os.IBinder?) = Unit
+        override fun onServiceDisconnected(name: android.content.ComponentName?) {
+            // :python 进程被杀（超时、内存超限）之后系统会重新拉起来；这里只管记一笔。
+            pythonBound = false
+        }
+    }
+
+    /** 绑上 :python 服务（BIND_AUTO_CREATE：进程没起来就拉起来）。引擎重启后桥的端口变了，用新地址再绑一次。 */
+    private fun bindPythonService(port: Int, token: String) {
+        if (port <= 0) return
+        runCatching {
+            val intent = android.content.Intent(application, com.qcode.zcode.engine.PythonService::class.java)
+                .putExtra(com.qcode.zcode.engine.PythonService.EXTRA_PORT, port)
+                .putExtra(com.qcode.zcode.engine.PythonService.EXTRA_TOKEN, token)
+            // 已经绑着就重新传一次地址（服务那边的 start() 发现端口变了会重连桥）。
+            application.startService(intent)
+            if (!pythonBound) {
+                pythonBound = application.bindService(intent, pythonConnection, Application.BIND_AUTO_CREATE)
+            }
+        }.onFailure { Log.w("AppModel", "cannot start the python service", it) }
+    }
+
+    /** 账号：登录态和登录流程。登录地址用系统浏览器打开；账号变了之后重读模型目录。 */
+    val account = AccountStore(
+        viewModelScope,
+        openUrl = ::openInSystemBrowser,
+        openAuthorize = { _oauthPage.value = it },
+        onProvidersChanged = { store.refreshModelView() },
+        settingsStore = settings,
+    )
+
+    /** 用系统浏览器打开一个链接（和下面内置浏览器那个 [openInBrowser] 不是一回事）。打不开返回 false。 */
+    private fun openInSystemBrowser(url: String): Boolean =
+        runCatching { application.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { android.util.Log.w("AppModel", "cannot open browser", it) }
+            .isSuccess
+
+    /** App 内的授权页（`ui/account/OAuthPage.kt`）正在打开的地址；没开的时候是 null。 */
+    private val _oauthPage = MutableStateFlow<String?>(null)
+    val oauthPage: StateFlow<String?> = _oauthPage.asStateFlow()
+
+    /** 关掉授权页就是放弃这次登录。 */
+    fun closeOauthPage() {
+        _oauthPage.value = null
+        account.cancelLogin()
+    }
+
+    /**
+     * 授权页上点了「在浏览器中打开」：剩下的交给系统浏览器（那边存着密码，或者网页在 App 里打不开）。
+     * 登录流程不停，回到 App 后由深链或轮询收尾，和原来一样。
+     */
+    fun openOauthInBrowser(url: String) {
+        _oauthPage.value = null
+        openInSystemBrowser(url)
+    }
+
+    /** 模型与服务商设置，外加当前套餐的权益快照（输入框的用量面板、侧栏的套餐徽标都用它）。配置变了之后重读模型目录。 */
+    val providers = ProviderStore(viewModelScope) { store.refreshModelView() }
+
+    /** 个性化的用户指令（`~/.zcode/AGENTS.md`）的草稿。放在应用级的对象里：保存的中途切走分区，草稿也不丢。 */
+    val instructions = UserInstructionsStore(viewModelScope)
+
+    /** 动态工作流的灰度快照；用户在设置里改了模式，由它同步给智能体。 */
+    val dynamicWorkflow = DynamicWorkflowStore(viewModelScope)
+
+    /** 工作区记忆的开关和有记忆的工作区目录（设置里「记忆」一页用）。 */
+    val memory = MemoryStore(viewModelScope, settings)
+
+    /** 设置 → 使用统计（应用用量、个人套餐）。 */
+    val usageStats = UsageStatsStore()
+
+    /** 侧栏「工作流」那个页面的接口（已保存的工作流）。 */
+    val workflows = SavedWorkflowStore()
+
+    /** 插件管理（已装的插件、市场目录、装卸更启停），外加当前作用域（插件、MCP、技能、命令、钩子、子智能体共用）。 */
+    val plugins = PluginStore()
+
+    /** 设置里「技能」「命令」「钩子」三页各自的数据。 */
+    val skills = SkillStore()
+    val commands = CommandStore()
+    val hooks = HookStore()
+    val subagents = SubagentStore()
+    val mcp = McpStore()
+
+    /** 设置里「项目管理」「归档管理」的数据：一份带已删除项的项目树和它上面的写操作。 */
+    val projectTree = ProjectTreeStore()
+
+    /** 用户从账户菜单点了「连接使用」：打开登录页。登录成功后自动关。 */
+    private val _loginPageOpen = MutableStateFlow(false)
+    val loginPageOpen: StateFlow<Boolean> = _loginPageOpen.asStateFlow()
+
+    private val prefs = application.getSharedPreferences("zcode-ui", Context.MODE_PRIVATE)
+
+    /** 只属于这台设备的界面偏好：界面主题、界面字号、代码主题和显示方式、任务通知。 */
+    val uiPrefs = UiPrefs(application)
+
+    /** 界面主题（上游存在本地的 `zcode-theme`：system / zai-dark / zai-light）。 */
+    val themeMode: StateFlow<ThemeMode> get() = uiPrefs.theme
+
+    /** 配置备份（2026-12-15）：六存储快照到 files/backups/、从快照恢复。见 [ConfigBackup]。 */
+    val configBackup = ConfigBackup(application)
+
+    /**
+     * 恢复一份备份：停引擎 → 等退出 → 写回六存储 → 界面偏好重读 → 起引擎。
+     * 返回写回失败的存储名清单（空 = 全部成功）。
+     */
+    suspend fun restoreConfigBackup(backup: ConfigBackup.Backup): List<String> {
+        engine.stop()
+        engine.awaitStopped()
+        val failures = configBackup.restore(backup.file)
+        uiPrefs.reload()
+        engine.start()
+        return failures
+    }
+
+    private val _inForeground = MutableStateFlow(false)
+
+    /** 界面现在是不是在用户眼前（Activity 已开始、还没停止）。任务通知只在它为 false 时发。 */
+    val inForeground: StateFlow<Boolean> = _inForeground.asStateFlow()
+
+    /** 任务通知：任务跑完、出错，或者当前任务在等人确认时发系统通知；点通知回到这里打开那个任务。 */
+    val taskNotifier = TaskNotifier(
+        context = application,
+        openIntent = { taskId ->
+            Intent(application, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(MainActivity.EXTRA_TASK_ID, taskId)
+        },
+        activity = store.activity,
+        session = store.session,
+        prefs = uiPrefs,
+        inForeground = inForeground,
+        scope = viewModelScope,
+    )
+
+    private val _settingsSection = MutableStateFlow(SettingsSection.fromKey(prefs.getString("settings-section", null)))
+
+    /** 设置页当前看的分区。上次看的是哪个记在本地，下次打开设置还落在那里（上游记在 localStorage）。 */
+    val settingsSection: StateFlow<SettingsSection> = _settingsSection.asStateFlow()
+
+    /** 本端的编辑身份：编辑排队消息时用它加锁，别的设备就知道是谁在改。 */
+    val editorId: String = java.util.UUID.randomUUID().toString()
+
+    private val _resourceScope = MutableStateFlow<SettingsScope>(SettingsScope.User)
+
+    /**
+     * 设置页里「用户级 / 项目级」资源的当前作用域：插件、MCP、技能、命令、钩子、子智能体共用。
+     * 默认是「用户」（上游的规矩：打开页面先看到用户级的）。
+     */
+    val resourceScope: StateFlow<SettingsScope> = _resourceScope.asStateFlow()
+
+    fun selectResourceScope(scope: SettingsScope) {
+        _resourceScope.value = scope
+    }
+
+    /**
+     * 「用户」作用域下各页要一个目录当锚点时用它（上游的「本机 = 基础服务 + 锚点项目」）：
+     * 当前任务所在的目录；不在任务里就是新建任务页选定的项目。
+     */
+    fun anchorWorkspacePath(): String? = store.session.value?.workspacePath ?: store.newTaskTarget.value.workspacePath
+
+    /** 现在有没有任务在跑。 */
+    private val _taskRunning = MutableStateFlow(false)
+    val taskRunning: StateFlow<Boolean> = _taskRunning.asStateFlow()
+
+    /** 文件访问范围（`docs/01` 第 41 条）。它在引擎启动时定下，由护栏在每个智能体进程里强制执行。 */
+    private val _fileAccessScope = MutableStateFlow(EnginePrefs.fileAccessScope(application))
+    val fileAccessScope: StateFlow<FileAccessScope> = _fileAccessScope.asStateFlow()
+
+    private val _page = MutableStateFlow(Page.NewTask)
+    val page: StateFlow<Page> = _page.asStateFlow()
+
+    /** 从别的页面回来时回到哪一页：离开前在新建任务页还是项目列表页。 */
+    private var returnPage: Page = Page.NewTask
+
+    /** 项目列表页现在停在哪个标签页上。 */
+    private val _projectTab = MutableStateFlow(ProjectTab.Conversation)
+    val projectTab: StateFlow<ProjectTab> = _projectTab.asStateFlow()
+
+    private val _panel = MutableStateFlow<Panel?>(null)
+    val panel: StateFlow<Panel?> = _panel.asStateFlow()
+
+    /**
+     * 项目列表页左边的下拉选中的项目（工作区）。打开的任务在哪个项目里，它就跟着是哪个；
+     * 和新建任务页输入框上方的项目选择是同一个选择（两处互相跟着走，用户 2026-12-05 定）。
+     */
+    private val _listProjectId = MutableStateFlow<String?>(null)
+    val listProjectId: StateFlow<String?> = _listProjectId.asStateFlow()
+
+    /**
+     * 项目列表页的「对话」标签页上现在是任务列表（true）还是打开的那个任务（false）。
+     * 没有打开的任务时一律是任务列表。
+     */
+    private val _projectListShowing = MutableStateFlow(true)
+    val projectListShowing: StateFlow<Boolean> = _projectListShowing.asStateFlow()
+
+    /** 画板弹窗是否开着。画板不占下面的面板位，是一个盖在整屏约 70% 区域上的弹窗（用户 2026-12-04 定）。 */
+    private val _whiteboardOpen = MutableStateFlow(false)
+    val whiteboardOpen: StateFlow<Boolean> = _whiteboardOpen.asStateFlow()
+
+    /** 用户关掉过的错误横幅（会话 + 错误码 + 时间 + 原话）。同一个错误不再弹，新错误照样弹。 */
+    private val _dismissedErrors = MutableStateFlow<Set<String>>(emptySet())
+    val dismissedErrors: StateFlow<Set<String>> = _dismissedErrors.asStateFlow()
+
+    private val _yoloAcknowledged = MutableStateFlow(false)
+    val yoloAcknowledged: StateFlow<Boolean> = _yoloAcknowledged.asStateFlow()
+
+    /**
+     * 内置浏览器的常驻部分（WebView、和引擎里那条桥的连接、模型发来的命令）。模型打开新页面而面板没开时
+     * 自动把浏览器面板展开（照上游打开网址时展开右侧面板），用户可以再关上。
+     */
+    val browser = BrowserSession(
+        viewModelScope,
+        reveal = { openPanel(Panel.Browser) },
+        localAccess = { browserLocalAccess(application) },
+        installApk = { args -> installApk(args) },
+    )
+
+    /**
+     * 引擎里的 `zc install` 经桥请求安装一个 APK（这台手机上自己编出来的）。真的去开系统的安装会话，
+     * 系统随后弹确认框，由用户点「安装」（见 [com.qcode.zcode.build.ApkInstaller]）。
+     * 没有权限时不算出错，原样告诉引擎那边（`zc install` 退出码 3，提示去哪里开）。
+     */
+    private suspend fun installApk(args: JsonObject): JsonObject {
+        val path = args.str("path") ?: throw BrowserFailure(BrowserTools.EXECUTION_ERROR, "install_apk: missing path")
+        val launch = args["launch"] == JsonPrimitive(true)
+        try {
+            ApkInstaller(application).request(path, launch)
+        } catch (failure: InstallFailure) {
+            if (failure.code == "permission_required") return jsonObj("status" to "permission_required", "message" to failure.message)
+            throw BrowserFailure(BrowserTools.EXECUTION_ERROR, "install_apk: ${failure.message}")
+        }
+        return jsonObj("status" to "awaiting_user_confirmation")
+    }
+
+    /**
+     * 插件界面（「带界面的插件」的宿主，见 [PluginUiHost]）：模型调了插件的带界面工具（DeckCraft 的 open_editor 这种）之后，
+     * 插件自己的网页开在下屏面板里。面板收起也不关页面：插件其余的工具要面板开着才干活。
+     */
+    val pluginUi: PluginUiHost = PluginUiHost(
+        scope = viewModelScope,
+        api = { store.activeServices },
+        hostContext = { target ->
+            // 尺寸取这一面 WebView 现在的视口；WebView 还没建出来时先给 0。
+            val viewport = pluginUi.viewport(target)
+            pluginUiHostContext(isDarkTheme(), viewport.first, viewport.second)
+        },
+        callbacks = object : PluginUiSession.Callbacks {
+            override fun openLink(url: String): Boolean = openInSystemBrowser(url)
+
+            override suspend fun saveFile(name: String, mimeType: String, base64: String): Boolean = pluginUi.saveFile(name, mimeType, base64)
+        },
+        isDark = { isDarkTheme() },
+        titleOf = { target -> pluginUiTitle(target) },
+        reveal = { openPanel(Panel.PluginUi) },
+    )
+
+    /** 上一次给会话补发 setFollowupMode 的时刻。 */
+    private var followupSyncSentAt = 0L
+
+    init {
+        engine.start()
+        // ADB 自调试开关上次退出时是开的：随 App 启动把 server 拉起来（对齐 LADB「打开就通」）。
+        if (EnginePrefs.adbDebugEnabled(application)) adb.start()
+        // 插件装了、卸了、启停了：新建任务页上干净的草稿会话换成新的，让新的插件、技能马上能用（上游 invalidateDraftRuntime）。
+        viewModelScope.launch { plugins.revision.drop(1).debounce(300).collect { store.rebuildPristineDraft() } }
+        // 引擎就绪了就去连内置浏览器的那条桥；面板关着也连着（见 BrowserSession）。
+        viewModelScope.launch {
+            engine.state.collect { state ->
+                (state as? EngineState.Ready)?.let { ready ->
+                    if (ready.browserPort > 0) browser.connect(ready.browserPort, ready.browserToken)
+                    // B 懒起：存下桥地址，不立即绑 :python——等首次 python_run（桥写 flag）再由下面的 poll 绑。
+                    if (ready.pythonPort > 0) { pythonPort = ready.pythonPort; pythonToken = ready.pythonToken }
+                }
+            }
+        }
+        // B 懒起：桥收到 python_run 却没有 :python 时写 files/home/.zcode/python-wanted，这里看着它把 :python 拉起来。
+        viewModelScope.launch {
+            val flag = java.io.File(EnginePaths.homeDir(application), ".zcode/python-wanted")
+            while (true) {
+                if (pythonPort > 0 && flag.exists()) {
+                    runCatching { flag.delete() }
+                    bindPythonService(pythonPort, pythonToken)
+                }
+                delay(500)
+            }
+        }
+        // 连上服务端就读设置、恢复登录态、读服务商设置，断了就作废。
+        viewModelScope.launch {
+            store.ready.collect { ready ->
+                if (ready) store.activeServices?.let { s ->
+                    settings.bind(s)
+                    account.bind(s)
+                    providers.bind(s, settings.settings)
+                    instructions.bind(s)
+                    dynamicWorkflow.bind(s, settings.settings)
+                    memory.bind(s)
+                    plugins.bind(s)
+                    skills.bind(s)
+                    commands.bind(s)
+                    hooks.bind(s)
+                    subagents.bind(s)
+                    mcp.bind(s)
+                    usageStats.bind(s)
+                    workflows.bind(s)
+                    projectTree.bind(s) { store.refreshTasks() }
+                } else {
+                    settings.unbind()
+                    account.unbind()
+                    providers.unbind()
+                    instructions.unbind()
+                    dynamicWorkflow.unbind()
+                    memory.unbind()
+                    plugins.unbind()
+                    skills.unbind()
+                    commands.unbind()
+                    hooks.unbind()
+                    subagents.unbind()
+                    mcp.unbind()
+                    usageStats.unbind()
+                    workflows.unbind()
+                    projectTree.unbind()
+                }
+            }
+        }
+        // 在新建任务页上发出了第一条消息：草稿会话成了任务，而任务的主界面在项目列表页的「对话」标签页上，
+        // 所以跟着转过去（打开的任务在哪个项目里，左边的下拉就是哪个）。
+        viewModelScope.launch {
+            store.view.collect { current ->
+                if (current is AppStore.View.Task && _page.value == Page.NewTask) {
+                    showTask(store.session.value?.projectId)
+                    returnPage = Page.Projects
+                    _page.value = Page.Projects
+                }
+            }
+        }
+        syncFollowupModeToSession()
+        watchPluginUiRows()
+        // 登录可能是在后台完成的（授权网页在系统浏览器里，登录靠每秒问一次服务端收尾）：完成了而用户还在别处，
+        // 就发一条通知，点一下回到 App，不用去最近任务里翻。
+        viewModelScope.launch {
+            var wasWaiting = false
+            account.login.collect { flow ->
+                if (flow is LoginFlow.Waiting) {
+                    wasWaiting = true
+                } else if (flow is LoginFlow.Idle && wasWaiting) {
+                    wasWaiting = false
+                    // 和任务通知同一个开关（权限页的「任务通知」）：关了就不发。原来只看了系统的通知总开关，关了这个还会弹。
+                    if (account.signedIn && !_inForeground.value && uiPrefs.taskNotifications.value) {
+                        LoginNotifier.notifySignedIn(
+                            application,
+                            Intent(application, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                        )
+                    }
+                }
+            }
+        }
+        // 换会话：别的会话的插件页面收掉；面板正停在插件界面上而没有可显示的了，就收起。
+        viewModelScope.launch {
+            store.session.collect { current ->
+                pluginUi.onSessionChanged(current?.sessionId)
+                // 面板正停在插件界面上而没有可显示的了：「预览」标签页回到上一次看过的浏览器或者预览。
+                if (pluginUi.current() == null && _panel.value == Panel.PluginUi) _panel.value = lastPreviewPanel
+            }
+        }
+        // 服务端断开过（引擎重启、登出）：之前签发的实例都作废了，插件页面重来。
+        viewModelScope.launch { store.ready.collect { ready -> if (!ready) pluginUi.reset() } }
+        // 有任务在跑就让引擎进程保持设备唤醒：安卓一休眠，跑着的任务就被挂起了。这是安卓上必须处理的事，不是设置项。
+        // 权限页换「文件访问范围」时要重启引擎，也看这个状态决定要不要先问一句。
+        viewModelScope.launch {
+            combine(store.ready, store.activity) { ready, activity -> ready && activity.values.any(::isRunning) }
+                .distinctUntilChanged()
+                .collect { running ->
+                    val wasRunning = _taskRunning.value
+                    _taskRunning.value = running
+                    // 不再按 store.ready 门控：setTaskRunning 现在兼作闲置停止的 restart 钩子
+                    // （任务进来而引擎正被闲置停着 → start()），唤醒锁转告的门挪进了 setTaskRunning 内部。
+                    engine.setTaskRunning(running)
+                    // 长任务完成通知（W5）：从「在跑」变成「都结束了」时发一条系统通知，锁屏可见。
+                    if (wasRunning && !running) engine.notifyTaskDone()
+                }
+        }
+    }
+
+    /**
+     * 插件界面：看着当前会话的行（上游 usePluginUiSidePaneModel 的 feed 和工具卡片的自动打开）。
+     * 带界面的工具调用出了成功的结果就自动开面板；开着的页面按最新的行更新要喂给它的内容。
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun watchPluginUiRows() = viewModelScope.launch {
+        store.session.flatMapLatest { current -> current?.model?.map { model -> if (model == null) null else Triple(current.sessionId, current.workspacePath, model.rows) } ?: flowOf(null) }
+            .collect { update -> update?.let { (sessionId, workspacePath, rows) -> pluginUi.onRows(sessionId, workspacePath, rows) } }
+    }
+
+    /**
+     * 「交互行为」：设置是用户的事实源，会话里的 followupMode 只是智能体同步的结果。设置变了、或者换到一个
+     * 还不是这个模式的会话，就补发一条 setFollowupMode（上游 SessionPane 的 followupModeSyncKey 那一段）。
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun syncFollowupModeToSession() = viewModelScope.launch {
+        store.session
+            .flatMapLatest { current -> if (current == null) flowOf<ConversationSession?>(null) else current.model.map { model -> if (model == null) null else current } }
+            .combine(settings.settings) { current, s -> current to AgentBehaviorSettings.followupMode(s) }
+            .collectLatest { (current, wanted) ->
+                if (current == null || wanted == null) return@collectLatest
+                while (true) {
+                    val model = current.model.value ?: return@collectLatest
+                    if (model.followupMode == wanted) return@collectLatest
+                    val now = System.currentTimeMillis()
+                    // 运行中版本号变得很快，会话一次没改过来时别每个版本号都发一遍：两次之间留够间隔。
+                    if (now - followupSyncSentAt >= FOLLOWUP_SYNC_INTERVAL_MS) {
+                        followupSyncSentAt = now
+                        current.setFollowupMode(wanted)
+                        return@collectLatest
+                    }
+                    delay(FOLLOWUP_SYNC_INTERVAL_MS - (now - followupSyncSentAt))
+                }
+            }
+    }
+
+    fun setInForeground(value: Boolean) {
+        _inForeground.value = value
+    }
+
+    /** 点了任务通知：回到项目列表页，三个标签页停在那个任务的对话上。 */
+    fun openTaskFromNotification(taskId: String) {
+        val task = store.tasks.value.firstOrNull { it.str("taskId") == taskId }
+        _page.value = Page.Projects
+        returnPage = Page.Projects
+        showTask(task?.str("projectId"))
+        store.openTaskById(taskId)
+    }
+
+    fun openLoginPage() {
+        _loginPageOpen.value = true
+    }
+
+    fun closeLoginPage() {
+        _loginPageOpen.value = false
+    }
+
+    /** 登出之后重启引擎（上游是重启整个 App）：正在运行的任务会被中断，账号相关的进程全部重来。 */
+    fun restartEngine() = engine.restart()
+
+    /** 引擎模块开关（清单见 [com.qcode.zcode.engine.EngineModules]，唯一事实源）：引擎启动时读值，所以换开关要重启引擎。 */
+    private val moduleEnabledFlows = mutableMapOf<String, MutableStateFlow<Boolean>>()
+
+    private fun moduleEnabledFlow(switch: EngineModuleSwitch): MutableStateFlow<Boolean> =
+        moduleEnabledFlows.getOrPut(switch.id) { MutableStateFlow(EnginePrefs.moduleEnabled(application, switch)) }
+
+    fun moduleEnabled(switch: EngineModuleSwitch): StateFlow<Boolean> = moduleEnabledFlow(switch).asStateFlow()
+
+    fun setModuleEnabled(switch: EngineModuleSwitch, enabled: Boolean) {
+        val flow = moduleEnabledFlow(switch)
+        if (flow.value == enabled) return
+        EnginePrefs.setModuleEnabled(application, switch, enabled)
+        flow.value = enabled
+        engine.restart()
+    }
+
+    /** 「Root 权限」开关（用户 2026-12-07 要求）：引擎启动时读它决定文件护栏放不放行 su 包装的命令，所以换了要重启引擎。 */
+    private val _rootAccessEnabled = MutableStateFlow(EnginePrefs.rootAccessEnabled(application))
+    val rootAccessEnabled: StateFlow<Boolean> = _rootAccessEnabled.asStateFlow()
+
+    fun setRootAccessEnabled(enabled: Boolean) {
+        if (_rootAccessEnabled.value == enabled) return
+        EnginePrefs.setRootAccessEnabled(application, enabled)
+        _rootAccessEnabled.value = enabled
+        engine.restart()
+    }
+
+    /** 「引擎常驻」开关（DSH 范式，2026-12-11 r7 缺口 1）：开 = :engine 一直驻留；关 = 闲置 5 分钟停、下一个任务或 App 拉起时回来。不重启引擎（scheduleIdleShutdown 时读）。 */
+    private val _keepAlive = MutableStateFlow(EnginePrefs.keepAlive(application))
+    val keepAlive: StateFlow<Boolean> = _keepAlive.asStateFlow()
+
+    fun setKeepAlive(enabled: Boolean) {
+        if (_keepAlive.value == enabled) return
+        EnginePrefs.setKeepAlive(application, enabled)
+        _keepAlive.value = enabled
+    }
+
+    /**
+     * 「心跳保活」开关（OPlus Hans 冻结器对策，2026-12-15）：开着时引擎进程拉心跳子进程（每 20s curl
+     * generate_204）让 uid 流量常新，挡 Hans 冻掉 QCode 三进程（内嵌 sshd :8022 陪葬、唤醒只能点屏）。
+     * Ready 时 [EngineController.setHeartbeat] 即时通知；没跑时下次启动读 prefs 生效。
+     */
+    private val _heartbeatKeepalive = MutableStateFlow(EnginePrefs.heartbeatKeepalive(application))
+    val heartbeatKeepalive: StateFlow<Boolean> = _heartbeatKeepalive.asStateFlow()
+
+    fun setHeartbeatKeepalive(enabled: Boolean) {
+        if (_heartbeatKeepalive.value == enabled) return
+        EnginePrefs.setHeartbeatKeepalive(application, enabled)
+        _heartbeatKeepalive.value = enabled
+        engine.setHeartbeat(enabled)
+    }
+
+    /**
+     * 「ADB 自调试」（fix11b，用户 2026-12-08 拍板完全对齐 LADB）：App 侧 adb server 常驻 +
+     * mDNS 自动发现 + 配对 + WRITE_SECURE_SETTINGS 自提权，见 [AdbController]。
+     * 不碰引擎：开关切换直接启停 server，**不需要重启引擎**，也没有「任务在跑先确认」一问。
+     */
+    private val _adbDebugEnabled = MutableStateFlow(EnginePrefs.adbDebugEnabled(application))
+    val adbDebugEnabled: StateFlow<Boolean> = _adbDebugEnabled.asStateFlow()
+
+    fun setAdbDebugEnabled(enabled: Boolean) {
+        if (_adbDebugEnabled.value == enabled) return
+        EnginePrefs.setAdbDebugEnabled(application, enabled)
+        _adbDebugEnabled.value = enabled
+        if (enabled) adb.start() else adb.stop()
+        store.notify(Notice.Message(if (enabled) Texts.PERMISSION_ADB_ENABLED_TOAST else Texts.PERMISSION_ADB_DISABLED_TOAST))
+    }
+
+    /** 换文件访问范围：存下来并重启引擎让它生效。调用方先确认过（有任务在跑时会中断）。 */
+    fun setFileAccessScope(scope: FileAccessScope) {
+        if (_fileAccessScope.value == scope) return
+        EnginePrefs.setFileAccessScope(application, scope)
+        _fileAccessScope.value = scope
+        engine.restart()
+    }
+
+    fun setThemeMode(mode: ThemeMode) = uiPrefs.setTheme(mode)
+
+    /** 点了 dock 上的一项。 */
+    fun open(page: Page) {
+        when (page) {
+            Page.NewTask -> openNewTask()
+            Page.Projects -> openProjects()
+            Page.Workflows, Page.Plugins, Page.Settings, Page.Account -> _page.value = page
+        }
+    }
+
+    /**
+     * 去新建任务页。已经在这一页上、项目也没换过，就什么都不动（输入框里的草稿和预热好的会话都留着）。
+     * 在项目列表的下拉里另选过别的项目的话，新任务建在那个项目里；否则照旧继承当前任务所在的项目。
+     */
+    fun openNewTask() {
+        goToNewTask()
+        _page.value = Page.NewTask
+        returnPage = Page.NewTask
+    }
+
+    private fun currentTaskProjectId(): String? {
+        val current = (store.view.value as? AppStore.View.Task)?.sessionId
+        return store.tasks.value.firstOrNull { it.str("taskId") == current }?.str("projectId")
+    }
+
+    /** 把内容换成新建任务的草稿页（项目按下面的规矩定），停在哪个页面上由调用方决定。 */
+    private fun goToNewTask() {
+        val chosen = _listProjectId.value
+        val target = store.newTaskTarget.value.projectId
+        when {
+            // 已经是新建任务的草稿页，项目也对得上：预热好的草稿会话留着不动。
+            store.view.value is AppStore.View.NewTask && chosen == target -> Unit
+            // 在项目列表的下拉里另选过项目：新任务建在那个项目里。
+            chosen != null && chosen != currentTaskProjectId() && store.projects.value.any { it.str("id") == chosen } -> store.newTaskIn(chosen)
+            // 否则照旧：继承当前任务所在的项目，不在任务里就沿用上次选的。
+            else -> store.newTask()
+        }
+        _listProjectId.value = store.newTaskTarget.value.projectId
+    }
+
+    /** 在项目列表页上从任务回到任务列表（返回键，或者在这一页上再点一次 dock）。 */
+    fun showProjectList() {
+        _projectListShowing.value = true
+        _projectTab.value = ProjectTab.Conversation
+    }
+
+    /**
+     * 去项目列表页。打开着的任务所在的项目就是左边下拉里选中的项目，并且直接停在任务上；
+     * 已经在这一页上再点一下 dock，回到任务列表。
+     */
+    fun openProjects() {
+        if (_page.value == Page.Projects) {
+            showProjectList()
+            return
+        }
+        _page.value = Page.Projects
+        returnPage = Page.Projects
+    }
+
+    /**
+     * 系统返回键（各页面里的二级页都没接住的时候）：之前在项目列表页上看着一个任务就回到它，否则去新建任务页。
+     * 已经该回到的那一页上（比如停在任务列表上），就去新建任务页，不让返回键按不动。
+     */
+    fun back() {
+        val target = if (returnPage == Page.Projects && store.view.value is AppStore.View.Task) Page.Projects else Page.NewTask
+        if (_page.value == target) goToNewTask() else _page.value = target
+    }
+
+    /** 在项目列表页上打开一个任务：「对话」标签页停在它上面，左边的下拉跟着换到它所在的项目。 */
+    fun openTask(taskId: String, workspacePath: String, projectId: String?) {
+        showTask(projectId)
+        store.openTask(taskId, workspacePath, projectId)
+    }
+
+    /** 内容现在是一个打开的任务：项目列表页的「对话」标签页停在它上面。 */
+    private fun showTask(projectId: String?) {
+        _projectListShowing.value = false
+        _projectTab.value = ProjectTab.Conversation
+        projectId?.let { _listProjectId.value = it }
+    }
+
+    /**
+     * 项目列表页左边的下拉选了一个项目：任务列表换成这个项目的，新任务也建在这个项目里
+     * （和新建任务页输入框上方的项目选择对齐：那边选了这边也跟着换）。
+     */
+    fun selectListProject(projectId: String) {
+        _listProjectId.value = projectId
+        _projectListShowing.value = true
+        store.selectNewTaskProject(projectId)
+    }
+
+    /** 新建任务页上换了项目（输入框上方那个）：项目列表页左边的下拉跟着换。 */
+    fun onDraftProjectSelected(projectId: String) {
+        _listProjectId.value = projectId
+    }
+
+    /** 新建工作区建好了（两个下拉里都有这一项）：新任务建在它里面，并回到新建任务页。 */
+    fun onWorkspaceCreated(projectId: String) {
+        _listProjectId.value = projectId
+        _projectListShowing.value = true
+        _page.value = Page.NewTask
+        returnPage = Page.NewTask
+    }
+
+    private val _previewPath = MutableStateFlow<String?>(null)
+    /** 预览面板正在看的文件的绝对路径；还没看过任何文件时是 null。 */
+    val previewPath: StateFlow<String?> = _previewPath.asStateFlow()
+
+    private val _recentPreviews = MutableStateFlow<List<String>>(emptyList())
+    /** 最近在预览面板里看过的文件（新的在前，最多 8 个）。 */
+    val recentPreviews: StateFlow<List<String>> = _recentPreviews.asStateFlow()
+
+    private val usageCodingPlanIntent = MutableStateFlow(false)
+
+    /** 剩余额度的「更多」：打开设置的使用统计，并且直接落在「个人套餐」那一页（上游 setPendingSettingsUsageCodingPlanIntent）。 */
+    fun openUsageStats(codingPlan: Boolean) {
+        usageCodingPlanIntent.value = codingPlan
+        openSettings(SettingsSection.Usage)
+    }
+
+    /** 使用统计页进来时问一次：是不是要直接落在「个人套餐」；问过就清掉。 */
+    fun consumeUsageCodingPlanIntent(): Boolean = usageCodingPlanIntent.value.also { usageCodingPlanIntent.value = false }
+
+    /** 在内置浏览器里打开一个地址（预览面板的「用内置浏览器打开」用）。 */
+    fun openInBrowser(url: String) = browser.load(url)
+
+    /** 在预览面板里看一个文件（文件面板里点文件、或树图里选中之后用）。 */
+    fun openPreview(path: String) {
+        _recentPreviews.value = (listOf(path) + _recentPreviews.value).distinct().take(8)
+        _previewPath.value = path
+        openPanel(Panel.Preview)
+    }
+
+    /** 「预览」「文件」两个标签页各自上一次看过的面板。 */
+    private var lastPreviewPanel: Panel = Panel.Browser
+    private var lastFilesPanel: Panel = Panel.Files
+
+    /**
+     * 某个标签页下现在该显示哪个面板：这个标签页下最近打开的那个，没有就是它默认的那个（浏览器 / 文件）。
+     * 「预览」下正停着一面还开着的插件界面时还是它。
+     */
+    fun panelFor(tab: ProjectTab): Panel? = when (tab) {
+        ProjectTab.Conversation -> null
+        ProjectTab.Preview -> when {
+            _panel.value == Panel.PluginUi && pluginUi.current() != null -> Panel.PluginUi
+            else -> _panel.value?.takeIf { it.tab == tab && it != Panel.PluginUi } ?: lastPreviewPanel
+        }
+        ProjectTab.Files -> _panel.value?.takeIf { it.tab == tab } ?: lastFilesPanel
+    }
+
+    /**
+     * 打开一个面板，并记住它是那个标签页下最近看过的。在项目列表页上就切到它所在的标签页；
+     * 在别的页面上不换页（回到项目列表页再看得到）。只是换显示的内容：不动任务，也不动会话。
+     *
+     * 插件界面例外：它是模型正要干活的时候打开的（DeckCraft 其余的工具都要面板开着才动），所以直接把用户带到
+     * 项目列表页的「预览」标签页上（P26 版也是这样，上游对这类全屏展示的工具也是自动展开）。它也不算「上一次看过的预览面板」。
+     */
+    fun openPanel(panel: Panel) {
+        // 插件界面那一页要有开着的插件页面才切得过去。
+        if (panel == Panel.PluginUi && pluginUi.current() == null) return
+        _panel.value = panel
+        when (panel.tab) {
+            ProjectTab.Preview -> if (panel != Panel.PluginUi) lastPreviewPanel = panel
+            ProjectTab.Files -> lastFilesPanel = panel
+            ProjectTab.Conversation -> Unit
+        }
+        if (panel == Panel.PluginUi) {
+            _projectListShowing.value = false
+            _page.value = Page.Projects
+            returnPage = Page.Projects
+        }
+        if (_page.value == Page.Projects) _projectTab.value = panel.tab
+    }
+
+    /** 点了项目列表页的一个标签页。 */
+    fun selectProjectTab(tab: ProjectTab) {
+        _projectTab.value = tab
+        panelFor(tab)?.let { openPanel(it) }
+    }
+
+    /** 面板的关闭键：回到「对话」标签页。只是不看了，浏览器里打开的页面和任务都照常。 */
+    fun closePanel() {
+        _panel.value = null
+        _projectTab.value = ProjectTab.Conversation
+    }
+
+    /** 打开设置页。[section] 不为空时先切到这个分区（比如没有可用模型时的「配置」按钮直奔模型设置）。 */
+    fun openSettings(section: SettingsSection? = null) {
+        if (section != null) selectSettingsSection(section)
+        _page.value = Page.Settings
+    }
+
+    /** 在设置页里换一个分区（搜索结果跳转也走这里）。 */
+    fun selectSettingsSection(section: SettingsSection) {
+        prefs.edit().putString("settings-section", section.key).apply()
+        _settingsSection.value = section
+    }
+
+    /** 市场页打开时要不要直接弹出「添加插件市场」（设置页「添加 ▾」菜单里的那一项是跳到市场页再弹）。 */
+    private val _pluginStoreAddMarketplace = MutableStateFlow(false)
+    val pluginStoreAddMarketplace: StateFlow<Boolean> = _pluginStoreAddMarketplace.asStateFlow()
+
+    /** 打开插件市场页。[addMarketplace] 为 true 时进去就弹出「添加插件市场」。 */
+    /** 侧栏的「工作流」页。 */
+    fun openWorkflows() {
+        _page.value = Page.Workflows
+    }
+
+    /**
+     * 在某个项目里新建任务，并把一段话预填进输入框（不自动发送）：工作流页的「通过对话创建」「在对话里修订」用。
+     * 输入框的草稿是各项目共用的，所以先把原来的内容换掉。
+     */
+    fun newTaskWithPrefill(projectId: String, text: String) {
+        _listProjectId.value = projectId
+        store.newTaskIn(projectId)
+        closePanel()
+        _page.value = Page.NewTask
+        returnPage = Page.NewTask
+        composers.scope(ComposerStore.DRAFT).draft.onValueChange(TextFieldValue(text, TextRange(text.length)))
+    }
+
+    /** 工作流在新会话里启动成功了：回到主界面并切到那个会话（启动卡在会话顶部，切过去它才活起来）。 */
+    fun openWorkflowSession(sessionId: String, workspacePath: String, projectId: String?) {
+        showTask(projectId)
+        _page.value = Page.Projects
+        returnPage = Page.Projects
+        store.openTask(sessionId, workspacePath, projectId)
+        store.refreshTasks()
+    }
+
+    fun openPluginStore(addMarketplace: Boolean = false) {
+        _pluginStoreAddMarketplace.value = addMarketplace
+        _page.value = Page.Plugins
+    }
+
+    fun consumePluginStoreAddMarketplace() {
+        _pluginStoreAddMarketplace.value = false
+    }
+
+    /** 新建一个任务，把一个技能作为提及放进输入框——技能页的「新建技能」用（上游是新建会话并带上 initialPrompt）。 */
+    fun newTaskWithMention(item: MentionItem) {
+        _page.value = Page.NewTask
+        returnPage = Page.NewTask
+        store.newTask()
+        _listProjectId.value = store.newTaskTarget.value.projectId
+        val draft = composers.scope(ComposerStore.DRAFT).draft
+        draft.anchor()
+        draft.insertMention(item)
+    }
+
+    /**
+     * 新建一个任务，输入框里先放进一个插件的提及、后面跟着一段示例提示词——插件市场页的「立即试用」用。
+     * 只是预填，不自动发送（上游是新建会话并带上 initialPrompt 和 initialPromptMention）。
+     */
+    fun newTaskWithPluginTry(item: MentionItem, prompt: String) {
+        _page.value = Page.NewTask
+        returnPage = Page.NewTask
+        store.newTask()
+        _listProjectId.value = store.newTaskTarget.value.projectId
+        val draft = composers.scope(ComposerStore.DRAFT).draft
+        draft.anchor()
+        draft.insertMention(item)
+        val text = prompt.trim()
+        if (text.isNotEmpty()) {
+            // 提及后面已经带了一个空格，光标就在空格后面。
+            val next = draft.text + text
+            draft.onValueChange(TextFieldValue(next, TextRange(next.length)))
+        }
+    }
+
+    /** 「+」号菜单里的「画板」：打开画板弹窗。 */
+    fun openWhiteboard() {
+        _whiteboardOpen.value = true
+    }
+
+    fun closeWhiteboard() {
+        _whiteboardOpen.value = false
+    }
+
+    /** 当前输入框的作用域名（新建任务页是 draft，任务页是会话 ID）。 */
+    fun activeComposerKey(): String = (store.view.value as? AppStore.View.Task)?.sessionId ?: ComposerStore.DRAFT
+
+    fun acknowledgeYolo() {
+        _yoloAcknowledged.value = true
+    }
+
+    fun dismissError(fingerprint: String) {
+        // 只留最近二十条，免得越攒越多。
+        _dismissedErrors.value = (_dismissedErrors.value + fingerprint).let { all -> all.drop((all.size - 20).coerceAtLeast(0)).toSet() }
+    }
+
+    override fun onCleared() {
+        connection.client?.close()
+        engine.close()
+        browser.destroy()
+        pluginUi.destroy()
+    }
+
+    /** 界面现在是不是深色：设置里选的「跟随系统」看系统的夜间模式。 */
+    private fun isDarkTheme(): Boolean = when (uiPrefs.theme.value) {
+        ThemeMode.System ->
+            (application.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        ThemeMode.Omarchy, ThemeMode.Gruvbox, ThemeMode.Terminal -> true
+        ThemeMode.OmLight, ThemeMode.Eink -> false
+    }
+
+    /**
+     * 一面插件界面的标题：清单里这一面的名字（按语言取），没有就取插件的名字。读不到返回空，面板栏先用插件 id。
+     * 上游 resolvePluginUiSurfaceTitle / resolvePluginDisplayName。
+     */
+    private suspend fun pluginUiTitle(target: PluginUiTarget): String? {
+        val services = store.activeServices ?: return null
+        val plugins = runCatching { services.plugin.listPlugins(target.workspacePath).objects("plugins") }.getOrNull() ?: return null
+        val plugin = plugins.firstOrNull { it.str("id") == target.pluginId } ?: return null
+        val surface = target.surfaceId?.let { id -> plugin.objects("uiSurfaces").firstOrNull { it.str("id") == id }?.get("title") }
+        if (surface is JsonObject) return MentionSources.localizedText(null, surface)
+        if (surface is JsonPrimitive) surface.contentOrNull?.let { return it }
+        return MentionSources.localizedText(plugin.str("displayName"), plugin.sub("displayNameI18n")) ?: plugin.str("name") ?: target.pluginId
+    }
+
+    companion object {
+        /** 两次补发 setFollowupMode 之间至少隔这么久。 */
+        private const val FOLLOWUP_SYNC_INTERVAL_MS = 2_000L
+    }
+}

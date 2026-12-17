@@ -1,0 +1,222 @@
+{
+  "hello": {
+    "kind": "hello",
+    "protocolVersion": 3,
+    "connectionId": "server-ws-a7fe996e-488f-4eb1-b7e8-cba01f4ad647",
+    "clientMode": "desktop-continuous",
+    "deliveryProfile": "continuous",
+    "serverTime": 1796324409489,
+    "capabilities": {
+      "nativeDialogs": true,
+      "localTerminal": true,
+      "binaryFrames": false,
+      "compression": "none",
+      "workspaceHookReview": true,
+      "independentPlanState": true,
+      "genUiContext": true,
+      "workflowRunDeltas": true,
+      "pluginDiscovery": true,
+      "historyFirst": true,
+      "inputPrediction": true,
+      "residentRowsRange": true
+    },
+    "auth": {}
+  },
+  "task": {
+    "taskId": "sess_a09980e8-04ad-4b27-a9a6-0170249d6da6",
+    "traceId": "zcode-sess_a09980e8-04ad-4b27-a9a6-0170249d6da6",
+    "title": "",
+    "titleOverridden": false,
+    "workspacePath": "/data/user/0/com.tangzhuo.zcode/files/home",
+    "createdAt": 0,
+    "updatedAt": 0,
+    "mode": "build",
+    "model": "p26-mock/mock-model$enabled",
+    "thoughtLevel": "enabled",
+    "target": null,
+    "initialSlashCommands": [
+      {
+        "name": "goal",
+        "description": "Show or set the current session goal.",
+        "inputHint": "/goal [pause|resume|clear|replace <objective>|<objective>]",
+        "source": "builtin"
+      },
+      {
+        "name": "workflow",
+        "description": "Design and launch a dynamic workflow for a task.",
+        "inputHint": "/workflow [what the workflow should accomplish]",
+        "source": "builtin"
+      },
+      {
+        "name": "compact",
+        "description": "Compact the current conversation with optional instructions.",
+        "inputHint": "/compact [instructions]",
+        "source": "builtin"
+      },
+      {
+        "name": "init",
+        "description": "Create or update workspace AGENTS.md instructions.",
+        "inputHint": "/init [notes]",
+        "source": "builtin"
+      }
+    ]
+  },
+  "subscribe": {
+    "ack": {
+      "subscriptionId": "sub-mx7x69q6-v63nmgzq-1",
+      "mode": "snapshot",
+      "logEpoch": "mx7x69q6-v63nmgzq",
+      "openTiming": {
+        "version": 1,
+        "initialFrameEncodeMs": 3,
+        "sessionRuntimeState": "warm",
+        "snapshotRowCount": 0,
+        "hostPrepareMs": 65,
+        "cliProcessState": "reused",
+        "providerRegistrySyncMs": 61,
+        "taskMetaReadMs": 4,
+        "cliRequestMs": 58
+      }
+    }
+  },
+  "ack": {
+    "commandId": "a0de7a0f-1052-467a-822c-74a809b847c4",
+    "status": "failed",
+    "reasonCode": "fault.command.executionFailed",
+    "message": "FOREIGN KEY constraint failed",
+    "revisionAtDecision": 0
+  },
+  "frames": [
+    {
+      "at": 1796324411314,
+      "frame": {
+        "wireVersion": 3,
+        "kind": "complete",
+        "deliveryKind": "initial",
+        "logicalFrameId": "sub-mx7x69q6-v63nmgzq-1-lf-1",
+        "logicalFrameOrdinal": 1,
+        "topic": "conversation/sess_a09980e8-04ad-4b27-a9a6-0170249d6da6",
+        "subscriptionId": "sub-mx7x69q6-v63nmgzq-1",
+        "frame": {
+          "topic": "conversation/sess_a09980e8-04ad-4b27-a9a6-0170249d6da6",
+          "subscriptionId": "sub-mx7x69q6-v63nmgzq-1",
+          "fromSeq": 0,
+          "toSeq": 0,
+          "sentAt": 1796324410323,
+          "payload": {
+            "kind": "snapshot",
+            "snapshot": {
+              "protocolVersion": 1,
+              "sessionId": "sess_a09980e8-04ad-4b27-a9a6-0170249d6da6",
+              "logEpoch": "mx7x69q6-v63nmgzq",
+              "seq": 0,
+              "revision": 0,
+              "control": {
+                "phase": "draft",
+                "sessionEnded": false,
+                "canStop": false,
+                "stopState": "idle",
+                "stopTargetKind": "unknown",
+                "activeWorks": [],
+                "lastError": null,
+                "apiRetry": null
+              },
+              "availability": {
+                "fork": {
+                  "allowed": false,
+                  "reasonCode": "forkTargetNotStable"
+                },
+                "compact": {
+                  "allowed": false,
+                  "reasonCode": "idleCannotCompact"
+                },
+                "switchModelConfig": {
+                  "allowed": true
+                },
+                "setFollowupMode": {
+                  "allowed": true
+                },
+                "queueEdit": {
+                  "allowed": true
+                },
+                "sendQueuedNow": {
+                  "allowed": false,
+                  "reasonCode": "sendQueuedNowRequiresRunning"
+                },
+                "pauseGoal": {
+                  "allowed": false,
+                  "reasonCode": "noGoalToPause"
+                },
+                "resumeGoal": {
+                  "allowed": false,
+                  "reasonCode": "noGoalToResume"
+                },
+                "rewindFiles": {
+                  "allowed": true
+                }
+              },
+              "inputRouting": {
+                "mode": "startNow"
+              },
+              "meta": {
+                "title": "",
+                "titleSource": "default"
+              },
+              "config": {
+                "modelSelection": {
+                  "providerId": "p26-mock",
+                  "modelId": "mock-model",
+                  "options": {
+                    "reasoningLevel": "enabled"
+                  }
+                },
+                "provider": "p26-mock",
+                "model": "mock-model",
+                "thought": "enabled",
+                "thoughtLevels": [
+                  "disabled",
+                  "enabled"
+                ],
+                "followupMode": "queue",
+                "mode": "build",
+                "planEnabled": false
+              },
+              "modelTransition": null,
+              "usage": {
+                "contextWindow": null,
+                "cumulative": {
+                  "inputTokens": 0,
+                  "outputTokens": 0,
+                  "cacheReadTokens": 0,
+                  "cacheWriteTokens": 0
+                }
+              },
+              "queue": {
+                "items": [],
+                "autoDrain": true
+              },
+              "pendingInteractions": [],
+              "pendingCommands": [],
+              "backgroundWorks": [],
+              "completedActivityCount": 0,
+              "subagents": {
+                "revision": 0,
+                "childSessionIds": [],
+                "running": [],
+                "endedTotal": 0
+              },
+              "goal": null,
+              "plan": null,
+              "workspaceHookAdmission": null,
+              "rows": {
+                "window": [],
+                "totalCount": 0,
+                "firstRowId": null
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

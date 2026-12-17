@@ -1,0 +1,328 @@
+Termux 命令行组件（由 tools/fetch-termux-tools.py 生成）：
+
+每个命令一个 libzcode-<命令>.so（multi-call 主程序的副本），依赖链里的库用原名。
+
+EngineInstaller.linkTools 据 termux-links.json 在 files/bin 建命令名链接。
+
+命令清单：
+
+  [                    → libzcode-coreutils.so
+  adb                  → libzcode-adb.so
+  append2simg          → libzcode-append2simg.so
+  arp                  → libzcode-arp.so
+  awk                  → libzcode-gawk.so
+  b2sum                → libzcode-coreutils.so
+  base32               → libzcode-coreutils.so
+  base64               → libzcode-coreutils.so
+  basename             → libzcode-coreutils.so
+  basenc               → libzcode-coreutils.so
+  bridge               → libzcode-bridge.so
+  bunzip2              → libzcode-bzip2.so
+  bzcat                → libzcode-bzip2.so
+  bzip2                → libzcode-bzip2.so
+  bzip2recover         → libzcode-bzip2recover.so
+  cat                  → libzcode-coreutils.so
+  chcon                → libzcode-coreutils.so
+  chgrp                → libzcode-coreutils.so
+  chmod                → libzcode-coreutils.so
+  chown                → libzcode-coreutils.so
+  chroot               → libzcode-coreutils.so
+  cksum                → libzcode-coreutils.so
+  cmp                  → libzcode-cmp.so
+  comm                 → libzcode-coreutils.so
+  coreutils            → libzcode-coreutils.so
+  cp                   → libzcode-coreutils.so
+  csplit               → libzcode-coreutils.so
+  ctstat               → libzcode-lnstat.so
+  curl                 → libzcode-curl.so
+  cut                  → libzcode-coreutils.so
+  dash                 → libzcode-dash.so
+  date                 → libzcode-coreutils.so
+  dd                   → libzcode-coreutils.so
+  diff                 → libzcode-diff.so
+  diff3                → libzcode-diff3.so
+  dir                  → libzcode-coreutils.so
+  dircolors            → libzcode-coreutils.so
+  dirname              → libzcode-coreutils.so
+  dos2unix             → libzcode-dos2unix.so
+  du                   → libzcode-coreutils.so
+  e2fsdroid            → libzcode-e2fsdroid.so
+  echo                 → libzcode-coreutils.so
+  env                  → libzcode-coreutils.so
+  expand               → libzcode-coreutils.so
+  expr                 → libzcode-coreutils.so
+  ext2simg             → libzcode-ext2simg.so
+  factor               → libzcode-coreutils.so
+  false                → libzcode-coreutils.so
+  fastboot             → libzcode-fastboot.so
+  fd                   → libzcode-fd.so
+  filan                → libzcode-filan.so
+  file                 → libzcode-file.so
+  find                 → libzcode-find.so
+  fmt                  → libzcode-coreutils.so
+  fold                 → libzcode-coreutils.so
+  free                 → libzcode-free.so
+  funzip               → libzcode-funzip.so
+  fuser                → libzcode-fuser.so
+  gawk                 → libzcode-gawk.so
+  genl                 → libzcode-genl.so
+  git                  → libzcode-git.so
+  git-receive-pack     → libzcode-git.so
+  git-shell            → libzcode-git-shell.so
+  git-upload-archive   → libzcode-git.so
+  git-upload-pack      → libzcode-git.so
+  grep                 → libzcode-grep.so
+  groups               → libzcode-coreutils.so
+  gzip                 → libzcode-gzip.so
+  head                 → libzcode-coreutils.so
+  htop                 → libzcode-htop.so
+  hugetop              → libzcode-hugetop.so
+  iconv                → libzcode-iconv.so
+  id                   → libzcode-coreutils.so
+  ifconfig             → libzcode-ifconfig.so
+  ifstat               → libzcode-ifstat.so
+  img2simg             → libzcode-img2simg.so
+  install              → libzcode-coreutils.so
+  ip                   → libzcode-ip.so
+  ipmaddr              → libzcode-ipmaddr.so
+  iptunnel             → libzcode-iptunnel.so
+  join                 → libzcode-coreutils.so
+  jq                   → libzcode-jq.so
+  kill                 → libzcode-coreutils.so
+  killall              → libzcode-killall.so
+  less                 → libzcode-less.so
+  link                 → libzcode-coreutils.so
+  ln                   → libzcode-coreutils.so
+  lnstat               → libzcode-lnstat.so
+  logname              → libzcode-coreutils.so
+  lpadd                → libzcode-lpadd.so
+  lpdump               → libzcode-lpdump.so
+  lpflash              → libzcode-lpflash.so
+  lpmake               → libzcode-lpmake.so
+  lpunpack             → libzcode-lpunpack.so
+  ls                   → libzcode-coreutils.so
+  lsof                 → libzcode-lsof.so
+  mac2unix             → libzcode-dos2unix.so
+  make                 → libzcode-make.so
+  make_f2fs            → libzcode-make_f2fs.so
+  md5sum               → libzcode-coreutils.so
+  mii-tool             → libzcode-mii-tool.so
+  mkdir                → libzcode-coreutils.so
+  mke2fs.android       → libzcode-mke2fs.android.so
+  mkfifo               → libzcode-coreutils.so
+  mknod                → libzcode-coreutils.so
+  mksh                 → libzcode-mksh.so
+  mktemp               → libzcode-coreutils.so
+  mv                   → libzcode-coreutils.so
+  nameif               → libzcode-nameif.so
+  nano                 → libzcode-nano.so
+  ncdu                 → libzcode-ncdu.so
+  netstat              → libzcode-netstat.so
+  nice                 → libzcode-coreutils.so
+  nl                   → libzcode-coreutils.so
+  nohup                → libzcode-coreutils.so
+  nproc                → libzcode-coreutils.so
+  nstat                → libzcode-nstat.so
+  numfmt               → libzcode-coreutils.so
+  od                   → libzcode-coreutils.so
+  paste                → libzcode-coreutils.so
+  patch                → libzcode-patch.so
+  pathchk              → libzcode-coreutils.so
+  peekfd               → libzcode-peekfd.so
+  pgrep                → libzcode-pgrep.so
+  pidof                → libzcode-pidof.so
+  pkill                → libzcode-pkill.so
+  plipconfig           → libzcode-plipconfig.so
+  pmap                 → libzcode-pmap.so
+  pr                   → libzcode-coreutils.so
+  printenv             → libzcode-coreutils.so
+  printf               → libzcode-coreutils.so
+  procan               → libzcode-procan.so
+  prtstat              → libzcode-prtstat.so
+  ps                   → libzcode-ps.so
+  pslog                → libzcode-pslog.so
+  pstree               → libzcode-pstree.so
+  ptx                  → libzcode-coreutils.so
+  pwd                  → libzcode-coreutils.so
+  pwdx                 → libzcode-pwdx.so
+  rarp                 → libzcode-rarp.so
+  readlink             → libzcode-coreutils.so
+  realpath             → libzcode-coreutils.so
+  rm                   → libzcode-coreutils.so
+  rmdir                → libzcode-coreutils.so
+  route                → libzcode-route.so
+  rtacct               → libzcode-rtacct.so
+  rtmon                → libzcode-rtmon.so
+  rtstat               → libzcode-lnstat.so
+  runcon               → libzcode-coreutils.so
+  scalar               → libzcode-scalar.so
+  scp                  → libzcode-scp.so
+  sdiff                → libzcode-sdiff.so
+  sed                  → libzcode-sed.so
+  seq                  → libzcode-coreutils.so
+  sftp                 → libzcode-sftp.so
+  sh                   → libzcode-dash.so
+  sha1sum              → libzcode-coreutils.so
+  sha224sum            → libzcode-coreutils.so
+  sha256sum            → libzcode-coreutils.so
+  sha384sum            → libzcode-coreutils.so
+  sha512sum            → libzcode-coreutils.so
+  shred                → libzcode-coreutils.so
+  shuf                 → libzcode-coreutils.so
+  simg2img             → libzcode-simg2img.so
+  slattach             → libzcode-slattach.so
+  sleep                → libzcode-coreutils.so
+  sload_f2fs           → libzcode-sload_f2fs.so
+  socat                → libzcode-socat1.so
+  socat1               → libzcode-socat1.so
+  sort                 → libzcode-coreutils.so
+  split                → libzcode-coreutils.so
+  ss                   → libzcode-ss.so
+  ssh                  → libzcode-ssh.so
+  ssh-add              → libzcode-ssh-add.so
+  ssh-agent            → libzcode-ssh-agent.so
+  ssh-keygen           → libzcode-ssh-keygen.so
+  ssh-keyscan          → libzcode-ssh-keyscan.so
+  sshd                 → libzcode-sshd.so
+  stat                 → libzcode-coreutils.so
+  stdbuf               → libzcode-coreutils.so
+  strace               → libzcode-strace.so
+  stty                 → libzcode-coreutils.so
+  sum                  → libzcode-coreutils.so
+  sync                 → libzcode-coreutils.so
+  sysctl               → libzcode-sysctl.so
+  tac                  → libzcode-coreutils.so
+  tail                 → libzcode-coreutils.so
+  tar                  → libzcode-tar.so
+  tc                   → libzcode-tc.so
+  tee                  → libzcode-coreutils.so
+  test                 → libzcode-coreutils.so
+  timeout              → libzcode-coreutils.so
+  tload                → libzcode-tload.so
+  tmux                 → libzcode-tmux.so
+  touch                → libzcode-coreutils.so
+  tr                   → libzcode-coreutils.so
+  tree                 → libzcode-tree.so
+  true                 → libzcode-coreutils.so
+  truncate             → libzcode-coreutils.so
+  tsort                → libzcode-coreutils.so
+  tty                  → libzcode-coreutils.so
+  uname                → libzcode-coreutils.so
+  unexpand             → libzcode-coreutils.so
+  uniq                 → libzcode-coreutils.so
+  unix2dos             → libzcode-unix2dos.so
+  unix2mac             → libzcode-unix2dos.so
+  unlink               → libzcode-coreutils.so
+  unzip                → libzcode-unzip.so
+  unzipsfx             → libzcode-unzipsfx.so
+  unzstd               → libzcode-zstd.so
+  uptime               → libzcode-uptime.so
+  vdir                 → libzcode-coreutils.so
+  vmstat               → libzcode-vmstat.so
+  watch                → libzcode-watch.so
+  wc                   → libzcode-coreutils.so
+  wget                 → libzcode-wget.so
+  which                → libzcode-which.so
+  whoami               → libzcode-coreutils.so
+  xargs                → libzcode-xargs.so
+  yes                  → libzcode-coreutils.so
+  zip                  → libzcode-zip.so
+  zipcloak             → libzcode-zipcloak.so
+  zipinfo              → libzcode-unzip.so
+  zipnote              → libzcode-zipnote.so
+  zipsplit             → libzcode-zipsplit.so
+  zstd                 → libzcode-zstd.so
+  zstdcat              → libzcode-zstd.so
+  zstdmt               → libzcode-zstd.so
+
+Termux 软件源的包（版本和校验值见 termux.lock.json）：
+
+  abseil-cpp 20260817.0
+  android-tools 37.0.0p1-3
+  argp 1.5.0-1
+  attr 2.6.0
+  brotli 1.2.1
+  bzip2 1.0.8-8
+  ca-certificates 1:2026.12.03
+  coreutils 9.12
+  curl 8.23.0
+  dash 0.5.13.6
+  diffutils 3.12-2
+  dos2unix 7.5.7
+  fd 10.5.2
+  file 5.48-3
+  findutils 4.11.0
+  fmt 1:12.2.1
+  gawk 5.4.2
+  git 2.56.1-1
+  grep 3.12-3
+  gzip 1.15
+  htop 3.5.3
+  iconv 1.19.1
+  iproute2 7.3.0
+  jq 1.8.2
+  json-c 0.19
+  krb5 1.22.3
+  ldns 1.9.2
+  less 710
+  libacl 2.4.0
+  libandroid-glob 0.6-3
+  libandroid-posix-semaphore 0.1-4
+  libandroid-selinux 14.0.0.11-2
+  libandroid-support 29-1
+  libbz2 1.0.8-8
+  libc++ 30
+  libcurl 8.23.0
+  libdb 18.1.40-6
+  libdw 0.197
+  libedit 20260512-3.1-0
+  libelf 0.197
+  libevent 2.1.13
+  libexpat 2.11.0
+  libgmp 6.3.0-2
+  libiconv 1.19.1
+  libidn2 2.3.8-1
+  liblz4 1.11.1
+  liblzma 5.8.5
+  libmagic 5.48-3
+  libmpfr 4.2.2
+  libnghttp2 1.71.0
+  libnghttp3 1.19.0
+  libngtcp2 1.26.0
+  libprotobuf 2:36.2-1
+  libresolv-wrapper 1.1.8
+  libssh2 1.11.1-2
+  libtirpc 1.3.8
+  libunistring 1.5
+  libuuid 2.42.4
+  lsof 4.99.7
+  make 4.4.1-1
+  mksh 59c-5
+  nano 9.3
+  ncdu 1.24.1-1
+  ncurses 6.6.20260307+really6.5.20250830
+  net-tools 2.10.0-2
+  oniguruma 6.9.10-1
+  openssh 10.6p2
+  openssh-sftp-server 10.6p2
+  openssl 1:3.6.5
+  patch 2.8.1
+  pcre2 10.49
+  procps 4.0.7-2
+  psmisc 23.7-1
+  readline 8.3.6
+  resolv-conf 1.3-1
+  sed 4.10
+  socat 1.8.1.3
+  strace 7.3
+  tar 1.35-3
+  termux-auth 1.5.0-1
+  tmux 3.8
+  tree 2.3.2
+  unzip 6.0-11
+  utf8proc 2.12.0
+  wget 1.25.0-1
+  which 2.26
+  zip 3.0-7
+  zlib 1.4
+  zstd 1.6.0

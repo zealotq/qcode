@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- QCode 图标：figlet Slant 斜体 Q + 光标，像素化成 24×11 网格矩形块（tools/make-pixel-icon.py，
+     向 omarchy 官方品牌的网格平涂像素字靠拢），明亮黄 #FFD646，背景层 @color/icon_bg #1E1E2E；
+     monochrome 复用前景（取 alpha 通道）。源 PNG 在 素材/out/qcode-icon-figlet-source.png。 -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/icon_bg" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+    <monochrome android:drawable="@mipmap/ic_launcher_foreground" />
+</adaptive-icon>

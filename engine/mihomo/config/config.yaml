@@ -1,0 +1,51 @@
+# mihomo（Clash Meta）内核配置模板——随引擎包携带，bridge.mjs 首跑 seed 拷到
+# files/home/.config/mihomo/（config.yaml 已存在就不动——seed 过后归设备所有，
+# 引擎包更新不覆盖）。开关在 设置 → 代理 → mihomo（默认关）。
+#
+# 用法：proxy-providers 换成自己的订阅（type: http + 订阅 url + format），
+# proxy-groups / rules 按订阅节点组装分流。地理库 geosite.dat / Country.mmdb
+# 随引擎包携带（MetaCubeX GeoSite2 / country 数据库）。
+#
+# 订阅 URL 的权威源在 privacy 库 mihomo-subscription-*（开源模板不带真订阅）。
+mixed-port: 7890
+allow-lan: false
+mode: rule
+log-level: info
+external-controller: 127.0.0.1:9090
+profile:
+  store-selected: true
+
+proxy-providers:
+  example:
+    type: http
+    url: "https://example.com/subscription"   # ← 换成自己的订阅地址
+    interval: 86400
+    path: ./providers/example.yaml
+    health-check:
+      enable: true
+      url: https://www.gstatic.com/generate_204
+      interval: 600
+
+proxy-groups:
+  - name: AUTO
+    type: url-test
+    use:
+      - example
+    url: https://www.gstatic.com/generate_204
+    interval: 600
+    tolerance: 50
+
+rules:
+  - IP-CIDR,127.0.0.0/8,DIRECT,no-resolve
+  - IP-CIDR,10.0.0.0/8,DIRECT,no-resolve
+  - IP-CIDR,172.16.0.0/12,DIRECT,no-resolve
+  - IP-CIDR,192.168.0.0/16,DIRECT,no-resolve
+  - IP-CIDR,100.64.0.0/10,DIRECT,no-resolve
+  - IP-CIDR,169.254.0.0/16,DIRECT,no-resolve
+  # Tailscale MagicDNS：*.ts.net 必须直连，否则会被塞进公网代理导致 tailnet 不可达
+  - DOMAIN-SUFFIX,ts.net,DIRECT
+  # 国内域名按 geosite 判断直连，不依赖本地 DNS
+  - GEOSITE,cn,DIRECT
+  # 仅对纯 IP 请求按归属地直连；no-resolve 必须保留，否则会触发被污染的本地解析
+  - GEOIP,CN,DIRECT,no-resolve
+  - MATCH,AUTO

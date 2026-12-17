@@ -1,0 +1,8 @@
+{"fn": "builtinSkills", "args": ["/home/zealotq/v24-rust/src-79c540d/engine"]}
+{"fn": "installBuiltinSkills", "args": [{"home": "/home/zealotq/v24-rust/fixtures/guard-app/app/files/home", "engineDir": "/home/zealotq/v24-rust/src-79c540d/engine"}]}
+{"fn": "installBuiltinSkills", "args": [{"home": "/home/zealotq/v24-rust/fixtures/guard-app/app/files/home", "engineDir": "/home/zealotq/v24-rust/src-79c540d/engine"}]}
+{"fn": "installBuiltinSkills", "args": [{"home": "/home/zealotq/v24-rust/fixtures/guard-app/app/files/home", "engineDir": "/home/zealotq/v24-rust/src-79c540d/engine", "names": ["qcode-browser"]}]}
+{"fn": "installBuiltinSkills", "args": [{"home": "/home/zealotq/v24-rust/fixtures/guard-app/app/files/home", "engineDir": "/home/zealotq/v24-rust/src-79c540d/engine", "names": ["sshd"]}]}
+{"fn": "installBuiltinSkills", "args": [{"home": "/home/zealotq/v24-rust/fixtures/guard-app/app/files/home", "engineDir": "/home/zealotq/v24-rust/src-79c540d/engine", "names": ["mihomo"]}]}
+{"fn": "builtinSkills", "args": ["/no/such/dir"]}
+{"fn": "installBuiltinSkills", "args": [{"home": "/no/such/home", "engineDir": "/home/zealotq/v24-rust/src-79c540d/engine"}]}

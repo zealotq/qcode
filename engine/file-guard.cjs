@@ -1,0 +1,810 @@
+'use strict'
+// 文件访问护栏。App 的「设置 → 权限 → 文件访问范围」是「仅 Download 文件夹」时，由 android-env.cjs 通过
+// NODE_OPTIONS 里的 --require 装进每个智能体进程（智能体再起的 Node 子进程会继承）。
+//
+// 为什么要有它：ZCode 自己对工作区之外的文件没有任何硬限制（文件工具的路径策略明确「不硬拦」，Bash 的「沙箱」只是个
+// 没实现的字段）；而这台手机的内核没有 Landlock 也没有用户命名空间，不 root 就没有办法从内核层限制一个进程的文件访问范围。
+// 所以能做硬墙的只有「经过 Node 文件接口的访问」——ZCode 的读、写、编辑、搜索工具都走这里。这一层按真实路径
+// （解析过 .. 和符号链接的）做白名单，模型绕不过去。
+// Bash 命令在子进程里碰文件，这一层拦不住：这里只在启动 shell 之前检查命令文本里出现的路径，越界就拒绝执行。
+// 它挡得住「不小心乱动」，挡不住刻意绕过（把路径拆开拼、写进脚本里）。见 docs/02「文件访问范围」。
+//
+// 这个进程之外的东西（服务端进程、不是 Node 的 MCP 服务器、钩子命令、技能脚本）不受它约束。
+//
+// 这个预载会进两类进程（2026-12-07 加的区分，见 check() 里「问在不在」那段）：
+//   引擎自己起的进程——智能体本身（上游的 Read / Write / Edit / Glob / Grep 在这里跑），还有文档、git、浏览器、Python
+//     四个 MCP 服务器和 pnpm、构建工具的入口（脚本都在引擎目录里）。这一类按「智能体进程」对待；
+//   模型用命令起出来的子进程——vite、vitest、tsc、eslint 这类工具（经 NODE_OPTIONS 继承进来），入口在工作区里。
+// 两类进程的护栏规则完全一样，只有一处回答方式不同，而且只在子进程里：范围外的文件「问在不在」一律回答「不存在」。
+//
+// 启动 shell 之前还多一道「命令底线」（hardline.cjs，2026-12-07 加）：少数几类灾难性的命令（递归删整个存储、删光工作区、
+// 格式化、重启、恢复出厂……）不执行，用户同意也不执行。它和文件访问范围是两回事：范围说的是「文件能碰哪里」，
+// 底线说的是「什么命令永远不跑」。两种范围档位下都装。
+//
+// 环境变量：
+//   QCODE_FILE_SCOPE       downloads（默认，也是没写时的取值）或 storage。storage 不装范围护栏（命令底线照装）。
+//   QCODE_ROOT             设成 1 时（「设置 → 权限 → Root 权限」开了）：su 包装的命令文本不再按范围拒绝
+//                              （su 内层命令照常过命令底线和路径检查）。见下面 refusedArgs 里的 rootUnwrap。
+//   QCODE_APP_DIR          App 自己的目录（/data/user/0/<包名>）；没写就从 HOME 往上三层推。
+//   ZCODE_ENGINE_DIR          引擎目录：入口脚本在它里面的进程按智能体进程对待（见下面 insideEngine）。
+//   QCODE_FILE_GUARD_DRY   设成 1 时只导出判定函数、不包装任何东西（给 tools/test-file-guard.cjs 用）。
+//   QCODE_FILE_GUARD_ROOTS  只给测试用：逗号分隔的顶级目录名，命令文本里以这些名字开头的 /xxx 一律当成真实路径去判
+//                               （开发机上没有 /sdcard、/data 这些目录，不列出来的话相应的用例测不到）。
+//   QCODE_GUARD_HOST       只给测试用：强制指定这是哪类进程（agent 或 tool）。平时按启动参数自己认。
+
+const guardEnv = process.env
+const scope = guardEnv.QCODE_FILE_SCOPE || 'downloads'
+// Root 权限开关（「设置 → 权限 → Root 权限」，用户 2026-12-07 要求）：开了之后 su 包装的命令文本
+// 不再按范围拒绝。su 内层命令照常过命令底线（灾难命令照拦）和路径检查（范围外照拒）。
+const rootEnabled = guardEnv.QCODE_ROOT === '1'
+
+/**
+ * 入口脚本在不在引擎目录里。两种写法都认：App 目录有 /data/user/0/<包名> 和 /data/data/<包名> 两种，
+ * 前者是后者的链接，传进来的和解析出来的可能不是同一种。
+ */
+function insideEngine(entry) {
+  const engine = guardEnv.ZCODE_ENGINE_DIR
+  if (!engine || typeof entry !== 'string' || entry === '') return false
+  const real = file => { try { return require('node:fs').realpathSync(file) } catch { return null } }
+  const roots = new Set([engine.replace(/\/+$/, ''), real(engine)])
+  const candidates = new Set([entry.replace(/\/+$/, ''), real(entry)])
+  for (const candidate of candidates) {
+    if (!candidate) continue
+    for (const root of roots) if (root && (candidate === root || candidate.startsWith(root + '/'))) return true
+  }
+  return false
+}
+
+/**
+ * 这个进程是引擎自己起的（agent），还是模型用命令起出来的子进程（tool）。
+ * 只影响范围外的文件「问在不在」怎么回答（见 check()），护栏的规则两类进程完全一样。
+ */
+const host = (() => {
+  const forced = guardEnv.QCODE_GUARD_HOST
+  if (forced === 'agent' || forced === 'tool') return forced
+  // 认不出来的一律当子进程：那样只是范围外的「问在不在」换了个回答，护栏本身不松。
+  try {
+    // 智能体是 `node --require … <引擎目录>/agent/zcode.cjs app-server --stdio` 起来的（engine/main.mjs）。
+    if (/(?:^|[\\/])zcode\.cjs$/.test(process.argv[1] || '') && process.argv.includes('app-server')) return 'agent'
+    // 引擎自己起的其它 Node 进程也算智能体这一边：文档、git、浏览器、Python 四个 MCP 服务器，pnpm 和构建工具的入口，
+    // 脚本都在引擎目录里。它们是给模型用的工具，不是「模型用命令起的子进程」，范围外的文件照旧拒绝并说明原因。
+    // （2026-12-07 查明：把它们当成子进程，read_document 读范围外的文件会报「文件不存在」，把真正的原因藏起来了。）
+    return insideEngine(process.argv[1]) ? 'agent' : 'tool'
+  } catch {
+    return 'tool'
+  }
+})()
+
+// 真正的安装在文件末尾（它要用到下面定义的表）。这里只是要拿判定函数做测试（DRY）：什么都不包装。
+const installLater = guardEnv.QCODE_FILE_GUARD_DRY !== '1'
+module.exports = installLater ? null : { scope, create: createGuard }
+
+/** 判定规则（纯函数，不碰全局）：允许的范围、真实路径、命令文本检查。 */
+function createGuard(options) {
+  const path = require('node:path')
+  const { fileURLToPath } = require('node:url')
+  const fs = require('node:fs')
+  const config = { scope: 'downloads', appDir: '', env: process.env, toolProcess: false, ...options }
+  const env = config.env
+  const currentScope = config.scope
+  // 这是智能体自己的进程，还是模型用命令起的子进程（见文件头的说明）。只影响范围外的文件「问在不在」怎么回答。
+  const toolProcess = config.toolProcess === true
+
+  // 原始实现从全局标记里拿：装第二次（Worker 线程）时 fs 上已经是包装过的版本，拿它解析真实路径会被自己拦住。
+  const marker = globalThis[Symbol.for('zcode.p26.fileGuard.real')]
+  const real = marker || {
+    realpathSync: fs.realpathSync,
+    realpathSyncNative: fs.realpathSync.native ? fs.realpathSync.native.bind(fs) : fs.realpathSync,
+    lstatSync: fs.lstatSync,
+  }
+  if (!marker) Object.defineProperty(globalThis, Symbol.for('zcode.p26.fileGuard.real'), { value: real, configurable: true })
+
+  // ── 允许的范围 ────────────────────────────────────────────────────────────
+  // 各个根都先解析掉符号链接：系统和调用方给的写法可能不同（/data/user/0/<包名> 和 /data/data/<包名> 是同一处），
+  // 而判定时拿的是解析过的真实路径。还不存在的根按原样比。
+  // 2026-12-08 修 P19：解析完再 normalizeAppDir 归一（这台机器 /data/user/0 不是符号链接，realpathSync 解析不动）。
+  const canonical = candidate => {
+    let out
+    try { out = String(real.realpathSync(candidate)) } catch { out = candidate }
+    return normalizeAppDir(out)
+  }
+  // App 自己的目录：工作区、ZCode 的配置和数据、缓存都在这里，可读写。
+  const appDir = canonical(config.appDir || path.resolve(env.HOME || '/nonexistent', '..', '..', '..'))
+  const packageName = path.basename(appDir)
+  const downloads = canonical('/storage/emulated/0/Download')
+  // 读写都放行的根。
+  const rwRoots = [appDir, ...[`/storage/emulated/0/Android/data/${packageName}`, `/storage/emulated/0/Android/obb/${packageName}`].map(canonical)]
+  // 只读放行的根：系统的东西。bash、rg、node 的可执行文件在 /data/app 下，没有它们什么都跑不了。
+  const roRoots = ['/system', '/vendor', '/product', '/odm', '/oem', '/apex', '/data/app', '/proc'].map(canonical)
+  if (currentScope === 'downloads') rwRoots.push(downloads)
+  if (currentScope === 'storage') rwRoots.push(canonical('/storage/emulated/0'))
+  // App 目录里只许读的部分：引擎自己的代码和预载脚本（改了它们下次启动就没有护栏了）、自带的 bash 和 rg、
+  // 服务端写的运行状态、界面进程的偏好和数据库；在手机上编安卓 App 的工具包（改了 jar 就能冒充工具）和签名密钥
+  // （私钥不能让模型复制走；apksigner 自己读它签名不受影响）。
+  // files/chaquopy、files/chaquopy-ext 是内置 Python 的运行时和随包带的包（Pillow 这些）：Python 那一侧的护栏对它们是只读，
+  // 这边也一样（2026-12-07 补）——不然模型可以把一个 .py / .so 写进去，Python 下次 import 的就是它。
+  // 两个目录只由 PythonHost 解包时写，不经过这里。
+  const protectedRoots = [path.join(appDir, 'files', 'engine'), path.join(appDir, 'files', 'bin'), path.join(appDir, 'files', 'run'),
+    path.join(appDir, 'shared_prefs'), path.join(appDir, 'databases'), path.join(appDir, 'lib'), path.join(appDir, 'files', 'logs'),
+    path.join(appDir, 'files', 'build-tools'), path.join(appDir, 'files', 'signing'),
+    path.join(appDir, 'files', 'chaquopy'), path.join(appDir, 'files', 'chaquopy-ext')]
+
+  // 文件级的 noTouch（2026-12-08 补，W1）：protectedRoots 是目录级，而 ~/.zcode/ 下的凭据是**文件**——
+  // openviking.json 存 OV 的 api_key、git-credentials.json 存 git 远端 token、gitconfig.json 存署名。
+  // hardline 的 noTouch 管 rm 删（2026-12-08 已加），这里管**读**：模型 `cat` 它们就能把 api_key/token 读走。
+  // 安卓没有钥匙串，它们是 0600 文件，但护栏按路径拦，0600 拦不住同 uid 的 cat。
+  // 注意：引擎进程自己（main.mjs / openviking 插件）读这些文件不受影响——护栏只装在智能体进程里。
+  const zcodeDir = path.join(appDir, 'files', 'home', '.zcode')
+  const protectedFiles = [
+    path.join(zcodeDir, 'openviking.json'),
+    path.join(zcodeDir, 'git-credentials.json'),
+    path.join(zcodeDir, 'gitconfig.json'),
+  ]
+
+  /** 这条真实路径是不是一个存在的目录。 */
+  function isDirectory(candidate) {
+    try {
+      return real.lstatSync(candidate).isDirectory()
+    } catch {
+      return false
+    }
+  }
+
+  function under(candidate, root) {
+    return candidate === root || candidate.startsWith(root + '/')
+  }
+
+  /** 只读的探测：问「在不在、是什么」，不看里面有什么。[syscall] 是 `open` 时只在只读打开的情况下才会走到这里。
+   *
+   *  readlink 也在里面（2026-12-06）：Node 用自己的 JS 实现解析真实路径时，会从根目录往下逐级查看上级目录里的符号链接
+   *  指向哪里；安卓上 App 目录的上级 /data/user/0 本身就是指向 /data/data 的链接。pnpm 一装包就走到这一步，
+   *  readlink 被当成越界拦掉，整个安装直接失败。链接的目标只是一个路径名，和 stat 看到的是同一类元信息。 */
+  const PROBES = new Set(['stat', 'lstat', 'existsSync', 'realpath', 'realpathSync', 'realpathSync.native', 'access', 'open', 'readlink', 'readlinkSync'])
+
+  /**
+   * 一个真实路径属于哪一档：rw（读写都行）/ ro（只许读）/ none（不许碰）。
+   *
+   * 目录的只读探测放行，不管在不在范围内：ZCode 解析路径时会从当前目录一路往上逐级查看父目录——安装插件时
+   * 会一直 `stat` 到 `/data/user`（2026-12-04 用户实测踩到；只放行 App 目录的几个祖先不够）。目录的元信息只有
+   * 「它在、什么时候改的」，列不出里面的东西（列目录不在这几个调用里）。文件的探测仍按范围拦：免得拿它去探知
+   * 范围外有没有某个文件。命令文本检查不传 [syscall]，所以那里目录一律按范围算。
+   */
+  function classify(candidate, syscall) {
+    if (syscall !== undefined && PROBES.has(syscall) && isDirectory(candidate)) return 'ro'
+    if (candidate === '/dev' || under(candidate, '/dev')) return 'rw'
+    if (rwRoots.some(root => under(candidate, root))) return 'rw'
+    if (roRoots.some(root => under(candidate, root))) return 'ro'
+    return 'none'
+  }
+
+  /** App 目录里受保护的那几处（引擎、自带的程序、运行状态、偏好和数据库）。 */
+  function isProtected(candidate) {
+    return protectedRoots.some(root => under(candidate, root))
+  }
+
+  /** 文件级 noTouch：~/.zcode/ 下的凭据文件（api_key/token），连读都不许（2026-12-08 W1）。 */
+  function isProtectedFile(candidate) {
+    return protectedFiles.some(file => candidate === file)
+  }
+
+  /** 路径参数（字符串、Buffer、URL）→ 绝对规范路径；数字是文件描述符，返回 null 表示不用检查。 */
+  function toPath(value, base) {
+    if (typeof value === 'string') return path.resolve(base, value)
+    if (Buffer.isBuffer(value)) return path.resolve(base, value.toString())
+    if (value instanceof URL) {
+      try { return path.resolve(fileURLToPath(value)) } catch { return null }
+    }
+    return null
+  }
+
+  /**
+   * 真实路径：从完整路径往上找到第一个存在的祖先，把它解析掉符号链接，再接上余下的部分。
+   * 目标还不存在（要新建的文件）时也能算对；工作区里一个指向别处的符号链接骗不过去。
+   */
+  // 共享存储有好几种写法（/sdcard、/storage/self/primary、/mnt/user/0/emulated …），指的都是 /storage/emulated/0。
+  // 先归成一种，判定不依赖文件系统里有没有这些符号链接。
+  const STORAGE_ALIASES = ['/storage/self/primary', '/mnt/pass_through/0/emulated', '/mnt/user/0/emulated', '/sdcard']
+  function normalizeStorage(candidate) {
+    for (const alias of STORAGE_ALIASES) {
+      if (candidate === alias) return '/storage/emulated/0'
+      if (candidate.startsWith(alias + '/')) return '/storage/emulated/0' + candidate.slice(alias.length)
+    }
+    return candidate
+  }
+
+  // 2026-12-08 修 P19：App 目录有 /data/user/0/<包名> 和 /data/data/<包名> 两种写法。这台机器上
+  // /data/user/0 不是符号链接（realpathSync 解析不动，真机实测），而大写路径回退解析出来的是 /data/data/…，
+  // 两种写法对不上 → under 比较 false → 判范围外。和 hardline.cjs 的 canonical 用同一套归一：
+  // /data/user/0 一律归成 /data/data。
+  function normalizeAppDir(candidate) {
+    if (candidate === '/data/user/0') return '/data/data'
+    if (candidate.startsWith('/data/user/0/')) return '/data/data' + candidate.slice('/data/user/0'.length)
+    return candidate
+  }
+
+  function realPath(candidate) {
+    let current = normalizeAppDir(normalizeStorage(candidate))
+    const tail = []
+    for (;;) {
+      let resolved
+      try {
+        resolved = real.realpathSync(current)
+      } catch (error) {
+        const code = error && error.code
+        if (code !== 'ENOENT' && code !== 'ENOTDIR' && code !== 'EACCES' && code !== 'EPERM' && code !== 'ELOOP') throw error
+        // 2026-12-08 修 P19：安卓的 /data 目录大小写敏感，上游（getNodeSystem 等）有时传全大写路径
+        // （/DATA/DATA/COM.TANGZHUO.ZCODE/…），realpathSync 直接 ENOENT，逐级往上找祖先也全是大写、
+        // 一路找到 / 都解析不了，最后返回原样大写路径 → classify 的 under 比较大小写敏感 → 判范围外被拦。
+        // 这里在 ENOENT 时小写化重试一次：解析成功就拿到小写真实路径，下游比较不再受大小写影响。
+        // 只在大写路径 + ENOENT 时触发，正常小写路径零开销。
+        if (code === 'ENOENT' && /[A-Z]/.test(current)) {
+          try {
+            resolved = real.realpathSync(current.toLowerCase())
+          } catch {
+            resolved = undefined
+          }
+        }
+      }
+      if (resolved !== undefined) return tail.length === 0 ? String(resolved) : path.resolve(String(resolved), ...tail)
+      const parent = path.dirname(current)
+      if (parent === current) return candidate
+      tail.unshift(path.basename(current))
+      current = parent
+    }
+  }
+
+  /**
+   * 命令文本里写着的 /xxx，第一段是不是这台机器上真实存在的顶级目录（文件也行）。
+   *
+   * 只用来判断命令文本里的「绝对路径」到底是不是路径。脚本里的正则（/url\(...\)/）、除法、注释，长得和绝对路径一模一样，
+   * 但它们的第一段在根目录下并不存在；而真要碰范围外的位置，路径的第一段一定真实存在——安卓的根目录是只读的，
+   * 模型造不出新的顶级目录。所以第一段不存在的写法不当成路径，不会漏掉真正的越界。
+   * （2026-12-05 用户在 P26 上做 PDF 时撞到：一段下载字体的 node -e 脚本里有正则 /url\(/，被当成要碰 /url，连拒了十几次；
+   * 还有习惯性的 `cd /tmp 2>/dev/null || cd ~`——安卓上没有 /tmp，命令自己会退回。）
+   *
+   * [knownRoots] 是测试用的：开发机上没有安卓那些顶级目录，把列出的名字当成存在。真实的判定以文件系统为准。
+   */
+  const knownRoots = new Set(config.knownRoots || [])
+  const rootEntries = new Map()
+  function underRealRoot(candidate) {
+    const name = candidate.slice(1).split('/')[0]
+    if (name === '') return true // 光一个 "/"：照旧当成路径去判
+    if (rootEntries.has(name)) return rootEntries.get(name)
+    let exists = knownRoots.has(name)
+    if (!exists) {
+      try { real.lstatSync('/' + name); exists = true } catch { exists = false }
+    }
+    rootEntries.set(name, exists)
+    return exists
+  }
+
+  const scopeText = currentScope === 'downloads' ? 'the workspace and the Download folder' : 'everywhere'
+
+  /** 每拦一次调一下（安装时接的是往 App 目录里写记录）；只做判定时不传。 */
+  const onDenied = config.onDenied || null
+
+  /** 留下拦截记录：智能体进程的标准错误没人收，不留记录就看不出它拦了什么、有没有误伤。带上调用方那几层调用栈。 */
+  function note(kind, detail) {
+    if (!onDenied) return
+    try {
+      const frames = (new Error().stack || '').split('\n').map(part => part.trim())
+        .filter(part => part && !part.includes('file-guard.cjs')).slice(0, 6).join('\n    ')
+      onDenied(`${kind} ${detail}\n    ${frames}`)
+    } catch { /* 记录写不了也不能影响拦截本身 */ }
+  }
+
+  function denied(candidate, syscall) {
+    const error = new Error(`EACCES: denied by the file access scope, ${syscall} '${candidate}' (allowed: ${scopeText}; change it in Settings > Permissions > File access scope)`)
+    error.code = 'EACCES'
+    error.errno = -13
+    error.syscall = syscall
+    error.path = candidate
+    note('fs', `${syscall} '${candidate}'`)
+    return error
+  }
+
+  /**
+   * 检查一个路径参数。[needed] 是 rw 或 ro；不允许就抛错（EACCES）。[base] 是解析相对路径的起点。
+   * App 目录里受保护的那几处（引擎代码、自带的程序、运行状态、偏好和数据库）只许读：改了引擎代码，下次启动就没有护栏了。
+   * 返回值没有意义，调用方接着用原来的参数调原始实现。
+   *
+   * 只问「在不在」的三个调用：stat、lstat、access。模型命令起的子进程里，范围外的文件对它们一律回答「不存在」（2026-12-07）。
+   *
+   * 为什么需要：vite、vitest、eslint、postcss、babel 这些工具都会从当前目录一路往上层找配置文件（vite 找 tsconfig.json
+   * 会一直问到根目录）。范围外的文件问在不在，原来一律拒绝并说明原因，这些工具没料到「查一个不存在的配置文件会被拒」，
+   * 当场就崩（Q25 真机实测：vite 起得来，处理第一个文件就退出；vitest 直接退出码 1）。
+   *
+   * 为什么不泄露任何东西：在不在都是同一个回答，探不出范围外有没有某个文件——和原来「一律拒绝」给的信息一样多。
+   * 读、写、列目录、解析链接都照旧拒绝并说明原因，读不到任何内容。
+   *
+   * 为什么只在子进程里：上游的 Read 工具是「先查在不在，再读」，查不到就直接告诉模型「文件不存在」
+   * （core/src/tool/handlers/read.ts 的 createMissingReadFileMessage）。智能体自己的进程里如果也这么回答，
+   * 模型读范围外的文件时会被骗说「文件不存在」，护栏拦截的真实原因（去 设置 → 权限 → 文件访问范围 调整）就被藏起来了。
+   * 所以智能体进程里一个字不改：照旧拒绝，照旧说明原因。
+   */
+  const METADATA_PROBES = new Set(['stat', 'lstat', 'access'])
+
+  // 2026-12-08 修 P20：上游的 findWorktreeRoot / discoverCommands 每次会话都从 cwd 一路 stat 到根目录
+  // 找 .git 和 AGENTS.md（真机 file-guard.log 实测：148 条拦截记录全是这两个名字的逐级探测）。功能上没坏
+  // （上游拿到 EACCES 当「不存在」继续走），但日志被刷爆。这两个名字探测的是「某目录是不是 git 仓库根 /
+  // 有没有 AGENTS.md」，泄露的信息量和目录探测放行（PROBES 对目录返回 ro）是同一类——只知在不在，列不出内容。
+  // 所以：范围外（grade==='none'）的 METADATA_PROBES 探测，basename 是这两个名字时回答「不存在」，
+  // 不写 denied 日志。模型 stat 别的范围外文件、或 readFile 范围外文件，照旧 denied（readFile 不在 METADATA_PROBES）。
+  const PROBE_FILENAMES = new Set(['.git', 'AGENTS.md'])
+
+  function check(value, needed, syscall, base) {
+    const candidate = toPath(value, base)
+    if (candidate === null) return
+    const real = realPath(candidate)
+    const grade = classify(real, syscall)
+    if (grade === 'none' || (needed === 'rw' && (grade === 'ro' || isProtected(real)))) {
+      if (toolProcess && grade === 'none' && needed === 'ro' && METADATA_PROBES.has(syscall)) throw missing(candidate, syscall)
+      // P20：上游探测 .git / AGENTS.md（范围外 + 探测类调用）→ 回答不存在，不刷 denied 日志。
+      if (grade === 'none' && needed === 'ro' && METADATA_PROBES.has(syscall) && PROBE_FILENAMES.has(path.basename(real))) {
+        throw missing(candidate, syscall)
+      }
+      throw denied(candidate, syscall)
+    }
+  }
+
+  /** 「不存在」。和真正的 ENOENT 一模一样（码、errno、syscall、path），工具按不存在继续往下走。 */
+  function missing(candidate, syscall) {
+    const error = new Error(`ENOENT: no such file or directory, ${syscall} '${candidate}'`)
+    error.code = 'ENOENT'
+    error.errno = -2
+    error.syscall = syscall
+    error.path = candidate
+    // 安装那一层凭这个标记认出「这是回答不存在」：回调版的函数要把它经回调送出去，不能同步抛。
+    error.answeredMissing = true
+    note('probe', `${syscall} '${candidate}' (out of scope, answered as missing)`)
+    return error
+  }
+
+  // ── 命令文本 ──────────────────────────────────────────────────────────────
+  // 只认路径的几种写法：绝对路径、~ 开头、./ ../ 开头、重定向的目标。别的词不当路径（免得把提交说明之类当成文件）。
+  // 另外把整段文本里出现的绝对路径字面量全部扫一遍，命令替换、find -exec、解释器的 -c / -e 代码也算在内。
+
+  function expandHome(text, home) {
+    if (text === '~') return home
+    if (text.startsWith('~/')) return path.join(home, text.slice(2))
+    return text
+  }
+
+  const ASSIGN = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/
+  const REDIRECT = /^(\d*)(>>|&?>|<&)(.*)$/
+  // 前一个字符不能是名字的一部分：./x、../x、~/x、${X}/x 里的斜杠不是绝对路径的开头；https:// 里的两个斜杠互相挡住。
+  const ABSOLUTE = /(?<![\w.\\/$&~}])((?:\/[\w.\-+@]+)+\/?)/g
+
+
+  /**
+   * 检查一段命令文本。返回第一个越界的路径；都合规返回 null。
+   * [cwd] 是相对路径的起点；[variables] 是已知的 shell 变量（HOME、TMPDIR 和命令里赋过值的）。
+   */
+  function offendingPath(command, cwd, variables) {
+    const home = (variables && variables.HOME) || env.HOME || ''
+    const known = { HOME: home, TMPDIR: env.TMPDIR || '', ...(variables || {}) }
+    let current = cwd
+    const expand = text => expandHome(text, home)
+      .replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (all, name) => (name in known ? known[name] : all))
+      .replace(/\$([A-Za-z_][A-Za-z0-9_]*)/g, (all, name) => (name in known ? known[name] : all))
+    // 返回越界的那个规范路径；合规返回 null。[kind] 是 scope（范围外就不行）或 protected（受保护的目录连提都不许提）。
+    const judge = (text, kind) => {
+      const expanded = expand(text)
+      let candidate = null
+      if (expanded.startsWith('/') || expanded.startsWith('~/') || expanded === '~') candidate = path.resolve(expanded)
+      else if (expanded.startsWith('./') || expanded.startsWith('../') || expanded === '.' || expanded === '..') candidate = path.resolve(current, expanded)
+      if (candidate === null) return null
+      // 以 / 开头的写法：第一段不是这台机器上真实存在的顶级目录，就不是路径（正则、除法、注释……），见 underRealRoot。
+      if (expanded.startsWith('/') && !underRealRoot(candidate)) return null
+      if (kind === 'protected') return (isProtected(realPath(candidate)) || isProtectedFile(realPath(candidate))) ? candidate : null
+      return classify(realPath(candidate)) === 'none' ? candidate : null
+    }
+    const firstBad = (...texts) => {
+      for (const text of texts) {
+        if (typeof text !== 'string') continue
+        const bad = judge(text, 'scope')
+        if (bad) return bad
+        const protectedOne = judge(text, 'protected')
+        if (protectedOne) return protectedOne
+      }
+      return null
+    }
+
+    // 整体扫描：文本里出现的每一个绝对路径字面量都得在范围内。引号里的也算（分不清是在用还是在说，宁可拒绝）；
+    // here-document 的正文除外（那是要写进文件的内容，不是命令）。
+    const scanned = command.replace(/<<-?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1[^\n]*\n[\s\S]*?\n\s*\2(?=\s|$)/g, '')
+    for (const match of scanned.matchAll(ABSOLUTE)) {
+      const bad = firstBad(match[1])
+      if (bad) return bad
+    }
+
+    // 按命令逐条看：相对路径的写法、重定向的目标、变量赋值、cd。
+    for (const line of scanned.replace(/\\\n/g, ' ').split(/\n|;|&&|\|\||\||\(|\)|\{|\}/)) {
+      const words = line.match(/(?:[^\s"'\\]|\\.|"(?:\\.|[^"\\])*"|'[^']*')+/g) || []
+      let expectTarget = false
+      for (const raw of words) {
+        const word = raw.replace(/^['"]|['"]$/g, '')
+        const redirect = REDIRECT.exec(word)
+        if (expectTarget) {
+          // 上一个词是单独的重定向符：这个词就是目标，不管长什么样都当路径看。
+          expectTarget = false
+          if (/^(<<|<<<)$/.test(word)) continue
+          const bad = firstBad(word)
+          if (bad) return bad
+          continue
+        }
+        if (redirect && redirect[2] !== '<') {
+          // 和目标连在一起写的重定向（>out.txt、2>/dev/null）：把目标那部分当路径看。
+          if (redirect[3] !== '' && redirect[2] !== '<<') {
+            const bad = firstBad(redirect[3])
+            if (bad) return bad
+          }
+          continue
+        }
+        if (/^(>>|>|<&|&>)$/.test(word)) { expectTarget = true; continue }
+        if (/^(<<-?|<<<)$/.test(word)) { expectTarget = true; continue }
+        const assignment = ASSIGN.exec(word)
+        if (assignment) {
+          const bad = firstBad(assignment[2])
+          if (bad) return bad
+          known[assignment[1]] = expand(assignment[2])
+          continue
+        }
+        const bad = firstBad(word)
+        if (bad) return bad
+      }
+      // cd / pushd：后面那个词是目录，之后的相对路径都从它算起（子 shell 里的 cd 也会影响后面：从严）。
+      const cd = /(?:^|[\s;&|])(?:cd|pushd)\s+(?:-[a-zA-Z]+\s+)*([^\s;&|)]+)/.exec(line)
+      if (cd) {
+        const target = expand(cd[1])
+        if (target !== '-') current = path.isAbsolute(target) ? path.resolve(target) : path.resolve(current, target)
+      }
+    }
+    return null
+  }
+
+  return { scope: currentScope, appDir, downloads, rwRoots, roRoots, protectedRoots, protectedFiles, toolProcess, classify, isProtected, isProtectedFile, realPath, check, denied, note, offendingPath }
+}
+
+// >>> rust-anything: file-guard-rs is on. `rust-anything disable ./rust/file-guard-rs` removes this block.
+// 生产开关（A2）：createGuard 的判定面重绑 Rust——install() 的 rules = createGuard(...) 走 Rust 的
+// offendingPath/isProtected/isProtectedFile（CWD 安全 4 导出，per-call build_guard）；classify/check/
+// realPath/denied/note 留 JS（fs/CWD 环境面，upstream pattern issues #2115/#2106）。:80 的 DRY 导出
+// 在块之前捕获 → §1 测试面留 JS（suite = 原版回归）；§2 安装面（真子进程）走 Rust。kill switch：
+// RUST_ANYTHING_UNIT_FILE_GUARD=original / RUST_ANYTHING_MODE=old；.so 缺失/加载失败 → try/catch
+// 回落 JS（MODE=new 才抛）。
+const __rustAnything_file_guard_rs = ((p) => p && p.env.RUST_ANYTHING_MODE !== 'old' && p.env.RUST_ANYTHING_UNIT_FILE_GUARD !== 'original' && (() => { try { const at = require('node:path').join(__dirname, './rust/file-guard-rs/index.cjs'); return require(at) } catch (e) { if (p.env.RUST_ANYTHING_MODE === 'new') throw e } })())(globalThis.process)
+if (__rustAnything_file_guard_rs) {
+  const jsCreateGuard = createGuard
+  createGuard = function (options) {
+    const g = jsCreateGuard(options)
+    return Object.assign({}, g, {
+      offendingPath: (command, cwd, variables) => __rustAnything_file_guard_rs.offendingPath(options, command, cwd, variables),
+      isProtected: (candidate) => __rustAnything_file_guard_rs.isProtected(options, candidate),
+      isProtectedFile: (candidate) => __rustAnything_file_guard_rs.isProtectedFile(options, candidate),
+    })
+  }
+}
+// <<< rust-anything: file-guard-rs
+
+// ── 安装：包装 fs 和 child_process ─────────────────────────────────────────
+
+/** open 的打开方式要不要写。 */
+function flagsWrite(flags, constants) {
+  if (typeof flags === 'number') return (flags & (constants.O_WRONLY | constants.O_RDWR | constants.O_CREAT | constants.O_TRUNC | constants.O_APPEND)) !== 0
+  return /[wa+]/.test(typeof flags === 'string' ? flags : 'r')
+}
+
+// 路径参数的位置，以及每个位置需要的权限：ro（只读就够）/ rw（要写）/ flags（open：看打开方式）。
+// 表里的名字是回调版的名字；同名的同步版（名字后面加 Sync）和 fs.promises 上的同名函数按同一张表包装。
+// existsSync 特殊：范围外的路径当作不存在，不报错。
+const READ = 'ro'
+const WRITE = 'rw'
+const TABLE = {
+  access: [[0, READ]], existsSync: [[0, 'probe']], stat: [[0, READ]], lstat: [[0, READ]], readlink: [[0, READ]], realpath: [[0, READ]],
+  readdir: [[0, READ]], opendir: [[0, READ]], readFile: [[0, READ]], createReadStream: [[0, READ]], statfs: [[0, READ]],
+  watch: [[0, READ]], watchFile: [[0, READ]], open: [[0, 'flags']],
+  writeFile: [[0, WRITE]], appendFile: [[0, WRITE]], createWriteStream: [[0, WRITE]], mkdir: [[0, WRITE]], mkdtemp: [[0, WRITE]],
+  rename: [[0, WRITE], [1, WRITE]], copyFile: [[0, READ], [1, WRITE]], cp: [[0, READ], [1, WRITE]],
+  link: [[0, READ], [1, WRITE]], symlink: [[1, WRITE]],
+  rm: [[0, WRITE]], rmdir: [[0, WRITE]], unlink: [[0, WRITE]], truncate: [[0, WRITE]], chmod: [[0, WRITE]], lchmod: [[0, WRITE]],
+  chown: [[0, WRITE]], lchown: [[0, WRITE]], utimes: [[0, READ], [1, WRITE]], lutimes: [[0, READ], [1, WRITE]],
+}
+
+function install() {
+  const fs = require('node:fs')
+  // 日志同步写：这个进程里同步起子进程的时候，异步的写出会被吞掉。
+  const log = text => { try { fs.writeSync(2, text) } catch { /* 写不了就算了 */ } }
+  const path = require('node:path')
+  const childProcess = require('node:child_process')
+  const { syncBuiltinESMExports } = require('node:module')
+  // 拦截记录：files/logs/file-guard.log，每拦一次追加一行（超过 1 MB 从头写）。范围护栏和命令底线共用这一份。
+  // 这里存下的是还没包装过的实现。
+  const appDir = guardEnv.QCODE_APP_DIR || ''
+  const guardLog = appDir ? path.join(appDir, 'files', 'logs', 'file-guard.log') : null
+  // 写记录只用最底层的 openSync / writeSync / closeSync（这里存下的都是包装之前的），自己拼追加写。
+  // 不能用 appendFileSync / writeFileSync：它们内部会去调 fs.openSync——那是包装过的，而记录文件在受保护的 files/logs 里，
+  // 于是护栏把自己拦掉、错误被吞掉：2026-12-05 在 P26 上查明，拦了几十次，记录文件却根本不存在。
+  const rawOpenSync = fs.openSync
+  const rawWriteSync = fs.writeSync
+  const rawCloseSync = fs.closeSync
+  const rawMkdirSync = fs.mkdirSync
+  const appendLog = (file, text) => {
+    const fd = rawOpenSync(file, 'a', 0o600)
+    try { rawWriteSync(fd, text) } finally { rawCloseSync(fd) }
+  }
+  const logSize = fs.statSync
+  const resetLog = file => { rawCloseSync(rawOpenSync(file, 'w', 0o600)) }
+  if (guardLog) { try { rawMkdirSync(path.dirname(guardLog), { recursive: true }) } catch { /* 已经有啦 */ } }
+  // 命令底线的拦截记录（范围护栏的记录带着调用栈，由它自己的 note 写，格式一样）。
+  const noteFloor = guardLog
+    ? entry => {
+        try {
+          try {
+            if (logSize(guardLog).size > 1024 * 1024) resetLog(guardLog)
+          } catch { /* 记录文件还没有：不用截 */ }
+          appendLog(guardLog, `${new Date().toISOString()} pid ${process.pid} ${entry}\n`)
+        } catch { /* 目录还没建之类：写不了就算了 */ }
+      }
+    : null
+
+  // 已经装过（Worker 线程会再跑一遍预载）：fs 模块是整个进程共享的，不用再包。
+  if (globalThis[Symbol.for('zcode.p26.fileGuard')]) return globalThis[Symbol.for('zcode.p26.fileGuard')].rules
+
+  // ── 命令底线：少数几类灾难性的命令永远不跑（两种范围档位下都装）────────────
+  // hardline.cjs 缺了、坏了，也不能让智能体起不来：这个预载是 --require 进每个进程的，这里一抛错整个进程就没了。
+  // 所以底线这一半拿不到就只记一行、照常往下装范围护栏（宁可少一道底线，不能没有护栏）。
+  let floor = null
+  try {
+    const loaded = require('./hardline.cjs')
+    if (typeof loaded.checkCommand !== 'function' || typeof loaded.refusalText !== 'function') throw new Error('checkCommand / refusalText 不在里面')
+    floor = loaded
+  } catch (error) {
+    log(`file-guard: command floor unavailable (${error && error.message}): 这一类灾难命令在这个进程里没有被拦\n`)
+    floor = null
+  }
+
+  // ── 范围护栏：「整个存储」那一档不限制范围，这一半不装（命令底线照装）──────────
+  const scoped = scope !== 'storage'
+  const rules = scoped
+    ? createGuard({
+        scope,
+        appDir,
+        toolProcess: host === 'tool',
+        // 只给测试用：开发机上没有安卓那些顶级目录，列出要当成「真实存在」的名字（QCODE_FILE_GUARD_ROOTS，逗号分隔）。
+        knownRoots: String(guardEnv.QCODE_FILE_GUARD_ROOTS || '').split(',').map(name => name.trim()).filter(Boolean),
+        onDenied: guardLog
+          ? entry => {
+              try {
+                try {
+                  if (logSize(guardLog).size > 1024 * 1024) resetLog(guardLog)
+                } catch { /* 记录文件还没有：不用截 */ }
+                appendLog(guardLog, `${new Date().toISOString()} pid ${process.pid} ${entry}\n`)
+              } catch { /* 目录还没建之类：写不了就算了 */ }
+            }
+          : null,
+      })
+    : { scope, appDir, offendingPath: () => null }
+  const constants = fs.constants
+
+  // 同一个进程里只装一次。
+  const cwd = () => process.cwd()
+  const neededFor = (needed, args) => (needed === 'flags' ? (flagsWrite(args[1], constants) ? WRITE : READ) : needed)
+
+  function wrapSync(original, name, positions) {
+    return function (...args) {
+      const syscall = name.replace(/Sync$/, '')
+      for (const [index, needed] of positions) {
+        if (index >= args.length) continue
+        if (needed === 'probe') {
+          const candidate = toPathOrNull(args[index])
+          if (candidate !== null && rules.classify(rules.realPath(candidate), 'existsSync') === 'none') return false
+          continue
+        }
+        try {
+          rules.check(args[index], neededFor(needed, args), syscall, cwd())
+        } catch (error) {
+          // 「回答不存在」如果发生在回调版的函数上（fs.stat(路径, 回调)），要经回调送出去，不能同步抛：
+          // 调用方就是按「错误从回调里来」写的（vite 找 tsconfig.json 的 tsconfck 便是一例，同步抛会让它直接崩掉）。
+          // 范围护栏真正的拒绝不在此列，照旧同步抛——那是原来的行为，一个字不改。
+          const callback = args[args.length - 1]
+          if (error && error.answeredMissing === true && typeof callback === 'function') {
+            process.nextTick(() => callback(error))
+            return undefined
+          }
+          throw error
+        }
+      }
+      return original.apply(this, args)
+    }
+  }
+
+  function wrapAsync(original, name, positions) {
+    return async function (...args) {
+      for (const [index, needed] of positions) {
+        if (index >= args.length) continue
+        rules.check(args[index], neededFor(needed, args), name, cwd())
+      }
+      return original.apply(this, args)
+    }
+  }
+
+  function toPathOrNull(value) {
+    if (typeof value === 'string' || Buffer.isBuffer(value)) return path.resolve(cwd(), String(value))
+    return null
+  }
+
+  if (scoped) {
+    // realpath 的 .native 变体：包装之前先把原函数留下来，包完再挂到新函数上。
+    const nativeRealpathSync = typeof fs.realpathSync.native === 'function' ? fs.realpathSync.native.bind(fs) : null
+    const nativeRealpath = typeof fs.realpath.native === 'function' ? fs.realpath.native.bind(fs) : null
+    // 回调版、同步版、Promise 版各包一遍。同步版必须单独包：Node 的 readFileSync / writeFileSync 内部会经过 openSync，
+    // 但 statSync、mkdirSync、unlinkSync、renameSync 这些是自己直接调底层的，漏了就是漏了。
+    for (const name of Object.keys(TABLE)) {
+      const positions = TABLE[name]
+      if (typeof fs[name] === 'function') fs[name] = wrapSync(fs[name], name, positions)
+      if (typeof fs[name + 'Sync'] === 'function') fs[name + 'Sync'] = wrapSync(fs[name + 'Sync'], name + 'Sync', positions)
+      if (typeof fs.promises[name] === 'function') fs.promises[name] = wrapAsync(fs.promises[name], name, positions)
+    }
+    if (nativeRealpathSync) fs.realpathSync.native = wrapSync(nativeRealpathSync, 'realpathSync', TABLE.realpath)
+    if (nativeRealpath) fs.realpath.native = wrapAsync(nativeRealpath, 'realpath', TABLE.realpath)
+    // fs.promises.open 拿到的句柄**不用再包**。句柄上的方法（readFile、writeFile、appendFile、stat…）一个都不接收路径，
+    // 路径在 open 的时候已经按表检查过了。
+    // 这里原来给每个方法都检查「第一个参数」：writeFile / appendFile 的第一个参数是要写的内容，于是内容被当成了路径——
+    // 只要文件以 / 开头（JS 文件第一行的 // 注释、CSS 的 /* 注释），就被当成越界的绝对路径拒掉。
+    // 2026-12-05 用户在 P26 上做 PDF 时撞到：9 次 Write 失败，报错里的「路径」是文件正文。
+  }
+
+  // ── Bash 命令：启动 shell 之前，先过命令底线，再检查命令文本里的路径 ──────────
+  const SHELL_NAMES = new Set(['bash', 'sh', 'ash', 'dash', 'zsh', 'ksh', 'mksh'])
+  const realSpawn = childProcess.spawn
+  const realSpawnSync = childProcess.spawnSync
+
+  function isShell(file) {
+    return typeof file === 'string' && (SHELL_NAMES.has(path.basename(file)) || file === guardEnv.SHELL)
+  }
+
+  /** 从 shell 的参数里找 -c 后面的命令文本（-c 之后第一个不以 - 开头的参数）。 */
+  function shellCommand(args) {
+    const index = args.indexOf('-c')
+    if (index === -1) return null
+    for (let i = index + 1; i < args.length; i++) {
+      if (args[i].startsWith('-')) continue
+      return args[i]
+    }
+    return null
+  }
+
+  /**
+   * Root 权限开了之后，把 su 包装的命令文本剥掉 su 前缀，返回真正要检查的内层命令；没被 su 包装就返回 null。
+   * 认的写法（和 hardline 的 SHELLS/SHELL_SINKS 口径一致）：
+   *   su -c '…' / su 0 -c '…' / su root -c '…'   —— 剥掉 su 和 -c，检查引号里的内容
+   *   su -c '…' 之外的 su 形式（su sh -c '…'、su 0 sh -c '…'）—— 剥掉 su 和中间的 shell 名，检查 -c 后面的内容
+   *   su <命令…>（无 -c）                          —— 剥掉 su，检查剩下的命令
+   * 剥出来的内层命令照常过命令底线和路径检查：su 只是提权，不是免检。
+   *
+   * 2026-12-08 加固（社区调研：Magisk su 参数 + 护栏放行 su 的先例）：
+   *   - words[0] 认前缀包装（env / command / exec / nohup）和 su 的路径变体（/system/bin/su、
+   *     /system_ext/bin/su 等，取 baseName 是 su 就算）——原来只认 words[0]==='su'，
+   *     `env su -c '…'`、`/system/bin/su -c '…'` 会漏剥。
+   *   - while 跳过条件扩展认 Magisk 的扩展参数：--preserve-environment / -m / -mm（不带参数），
+   *     -g / -G / -t / -U（带参数，连跳两个词：参数 + 值）。原来只认 -\d* 和 root/0，
+   *     `su --preserve-environment -c '…'`、`su -mm -g system -c '…'` 会漏剥。
+   */
+  function rootUnwrap(command) {
+    if (!rootEnabled) return null
+    const words = command.trim().split(/\s+/)
+    // 前缀包装：env / command / exec / nohup 后面跟 su（和 hardline 的 unwrap 口径一致）。
+    let start = 0
+    const PREFIXES = new Set(['env', 'command', 'exec', 'nohup'])
+    while (start < words.length && PREFIXES.has(words[start])) start += 1
+    // su 的路径变体：baseName 是 su 就算（/system/bin/su、/system_ext/bin/su、su）。
+    const head = words[start] === undefined ? '' : words[start].slice(words[start].lastIndexOf('/') + 1)
+    if (head !== 'su') return null
+    let rest = words.slice(start + 1)
+    // 跳过 su 的选项和身份参数：
+    //   -\d*（-l、-0、-s 这类单字符选项）、root、0（身份参数）
+    //   --preserve-environment、-m、-mm（Magisk 保留环境变量的开关，不带参数）
+    //   -g / -G / -t / -U（Magisk 的组/uid 参数，带一个值，连跳两个词）
+    while (rest.length > 0) {
+      const w = rest[0]
+      if (/^-\d*$/.test(w) || w === 'root' || w === '0') { rest = rest.slice(1); continue }
+      if (w === '--preserve-environment' || w === '-m' || w === '-mm') { rest = rest.slice(1); continue }
+      if ((w === '-g' || w === '-G' || w === '-t' || w === '-U') && rest.length > 1) { rest = rest.slice(2); continue }
+      break
+    }
+    if (rest.length === 0) return null
+    // su -c '…'：-c 后面是命令文本（可能带引号）。
+    if (rest[0] === '-c' || /^-[a-z]*c$/.test(rest[0])) {
+      const text = rest.slice(1).join(' ')
+      return text.replace(/^['"]/, '').replace(/['"]$/, '') || null
+    }
+    // su sh -c '…' / su 0 sh -c '…'：中间是 shell 名，再找 -c。
+    const shellIndex = rest.findIndex((w, i) => i > 0 && (w === '-c' || /^-[a-z]*c$/.test(w)))
+    if (shellIndex > 0) {
+      const text = rest.slice(shellIndex + 1).join(' ')
+      return text.replace(/^['"]/, '').replace(/['"]$/, '') || null
+    }
+    // su <命令…>：直接是命令。
+    return rest.join(' ') || null
+  }
+
+  function refusal(offending) {
+    return '[文件访问范围] 这条命令没有执行：它要碰允许范围之外的位置 ' + offending +
+      '。当前允许的范围是' + (scope === 'downloads' ? '工作区和 Download 文件夹' : '整个存储') +
+      '。要访问别的地方，请到「设置 → 权限 → 文件访问范围」里调整。\n'
+  }
+
+  function quote(text) {
+    return "'" + text.replace(/'/g, "'\\''") + "'"
+  }
+
+  /** 把一条命令换成「只往标准错误里写原因、退出码 126」的命令（stdio、cwd、env、输出编码都用调用方原来给的）。 */
+  const explainAndExit = text => ['-c', `printf '%s' ${quote(text)} >&2; exit 126`]
+
+  /**
+   * 读一份脚本给命令底线看（不超过 256 KB 的文本文件）。经范围护栏：范围外或受保护的文件护栏会拒，
+   * 读不到就不按脚本内容判——那条命令随后会被范围护栏按命令文本拒掉，不会跑。
+   * 「整个存储」那一档没有范围护栏，这里就是直接读。
+   */
+  const readScript = file => {
+    try {
+      const info = fs.statSync(file)
+      if (!info.isFile() || info.size > 256 * 1024) return undefined
+      return fs.readFileSync(file, 'utf8')
+    } catch {
+      return undefined
+    }
+  }
+
+  /** 这条 shell 命令该不该换成「只写原因、退出码 126」的命令：该就返回那组参数，不该返回 null。 */
+  function refusedArgs(file, args, options) {
+    if (!isShell(file) || !Array.isArray(args)) return null
+    const command = shellCommand(args)
+    if (command === null) return null
+    const base = (options && options.cwd) || cwd()
+    // Root 权限开了之后，su 包装的命令剥掉 su 前缀再检查（su 只是提权，不是免检：内层命令照常过底线和路径）。
+    const inner = rootUnwrap(command)
+    const checkText = inner === null ? command : inner
+    if (floor) {
+      try {
+        const verdict = floor.checkCommand(checkText, { cwd: base, env: guardEnv, readFile: readScript })
+        if (verdict !== undefined) {
+          log(`file-guard: command floor blocked ${verdict.rule}\n`)
+          if (noteFloor) noteFloor(`hardline ${verdict.rule}: ${String(verdict.segment).replace(/\s+/g, ' ').slice(0, 300)}`)
+          return explainAndExit(floor.refusalText(verdict))
+        }
+      } catch (error) {
+        // 底线自己出错不能连带把命令放过去或把进程弄坏：记下来，按没有底线处理，范围护栏照查。
+        log(`file-guard: command floor error (${error && error.message})\n`)
+      }
+    }
+    const bad = rules.offendingPath(checkText, base)
+    if (bad) {
+      log(`file-guard: refused a shell command touching ${bad}\n`)
+      if (rules.note) rules.note('shell', `command touching ${bad}: ${checkText.replace(/\s+/g, ' ').slice(0, 300)}`)
+      return explainAndExit(refusal(bad))
+    }
+    return null
+  }
+  childProcess.spawn = function (file, args, options) {
+    const refused = refusedArgs(file, args, options)
+    return realSpawn.call(childProcess, file, refused === null ? args : refused, options)
+  }
+  childProcess.spawnSync = function (file, args, options) {
+    const refused = refusedArgs(file, args, options)
+    return realSpawnSync.call(childProcess, file, refused === null ? args : refused, options)
+  }
+  syncBuiltinESMExports()
+
+  const installed = { ...rules, isShell, shellCommand, host, hardline: floor }
+  Object.defineProperty(globalThis, Symbol.for('zcode.p26.fileGuard'), { value: { rules: installed }, configurable: true })
+  // rust 标记（A2）：单独一行（installed 行的 5 处套件正则以 `on\)` 收尾，混进去会破）——
+  // fg/hl = nativeDir（真机 .so）/ local（master .node）/ off（回落 JS）
+  const rg = globalThis[Symbol.for('zcode.p26.rustGuard')] || {}
+  log(`file-guard: installed (scope ${scope}${scoped ? '' : ', no path limits'}, host ${host}, command floor ${floor ? 'on' : 'OFF'}${rootEnabled ? ', root on' : ''})\n`)
+  log(`file-guard: rust fg=${rg['file-guard-rs'] || 'off'} hl=${rg['hardline-rs'] || 'off'}\n`)
+  return installed
+}
+
+if (installLater) module.exports = install()
