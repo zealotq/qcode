@@ -140,7 +140,7 @@ Details: [docs/02-架构设计.md](docs/02-架构设计.md).
 
 - **Tuya ZCode (涂鸦zcode)** — TANGZHUO12's two Android-ZCode lines (square-screen / portrait); the origin of QCode. See [Lineage & acknowledgments](#lineage--acknowledgments).
 - **ZCode** — the [zai-org](https://github.com/zai-org/ZCode) upstream engine: server, agent, CLI, desktop UI (Apache-2.0). QCode doesn't fork it; the source is cloned and five patches apply at build time.
-- **DSH-Android** — [jackwener](https://github.com/jackwener/DSH-Android)'s "Node in an app process" paradigm (★1,184): the process model the QCode shell follows, plus the hardline base text.
+- **DSH-Android** — [jackwener](https://github.com/jackwener/DSH-Android)'s "Node in an app process" paradigm (★1,216): the process model the QCode shell follows, plus the hardline base text.
 - **Termux's 40 packages** — QCode's command-line toolchain: 40 Termux packages renamed `lib*.so` into jniLibs with 228 links in `files/bin` — **no Termux app to install**.
 - **Guardrails** — two layers: file-guard (file-scope hard wall; 810 JS lines / 3,047 Rust lines) and hardline (command floor; 760 JS lines / 2,836 Rust lines).
 - **QCode** — this project: the control-oriented agent built on the above (the phone handed to the agent to control).
@@ -223,7 +223,7 @@ Full tables: [docs/02](docs/02-架构设计.md).
 - **TANGZHUO12** — the author of the two Tuya ZCode lines: QCode's origin and visual starting point (the doodle-skin generation: LibTV icons, the zcool font, marker highlights); patches 0001/0002/0003 originate there.
 - **AIMI_Lab** — direction and final decisions, the real-device history (Q25/P26/N5/AINOTE/Thor), distribution, and the 56 decisions in docs/01.
 - **zai-org/ZCode** (Apache-2.0) — the upstream engine: server, agent, CLI, desktop UI; the Chinese language packs and lucide icons.
-- **jackwener/DSH-Android** (MIT, ★1,184) — the process paradigm (android-env / EngineInstaller / boot-journal) + hardline's source text + prebuilt Node/bash.
+- **jackwener/DSH-Android** (MIT, ★1,216) — the process paradigm (android-env / EngineInstaller / boot-journal) + hardline's source text + prebuilt Node/bash.
 - **MetaCubeX/mihomo** (GPL-3.0) — the Clash Meta kernel (official release v1.19.35, unmodified).
 - **Chaquopy** (MIT) — CPython 3.12 on Android.
 - **The Termux community** — 40 prebuilt command-line packages.

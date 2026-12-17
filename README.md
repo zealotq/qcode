@@ -140,7 +140,7 @@ P26 尺寸（1440×1300）模拟器，v30 实捕。同一个 APK 适配方屏/�
 
 - **涂鸦zcode**——TANGZHUO12 的安卓 ZCode 两线（方屏/竖屏），QCode 的来源。见[系谱与致谢](#系谱与致谢)。
 - **ZCode**——[zai-org](https://github.com/zai-org/ZCode) 上游引擎：服务端、智能体、CLI 与桌面界面（Apache-2.0）。QCode 不 fork，源码 clone + 五补丁构建期打上。
-- **DSH-Android**——[jackwener](https://github.com/jackwener/DSH-Android) 的「Node 进 App 进程」范式（★1,184）：QCode 壳跟随的进程模型 + hardline 底本。
+- **DSH-Android**——[jackwener](https://github.com/jackwener/DSH-Android) 的「Node 进 App 进程」范式（★1,216）：QCode 壳跟随的进程模型 + hardline 底本。
 - **Termux 40 包**——QCode 的命令行工具链：Termux 的 40 个包改名 `lib*.so` 进 jniLibs、`files/bin` 建 228 链接——**不用装 Termux App**。
 - **护栏**——两层：file-guard（文件范围硬墙，JS 810 行 / Rust 3,047 行）与 hardline（命令底线，JS 760 行 / Rust 2,836 行）。
 - **QCode**——本项目：建立在这些之上的控制系 agent（手机交给智能体控制）。
@@ -223,7 +223,7 @@ docs/          01 决策 / 02 架构 / 03 构建 / 04 编年史 / 05 计划 / 06
 - **TANGZHUO12**——涂鸦zcode 两线作者，QCode 的来源与视觉原点（涂鸦皮肤一代：LibTV 图标/站酷字体/马克笔高亮）；补丁 0001/0002/0003 源头。
 - **AIMI_Lab**——方向与拍板、真机设备史（Q25/P26/N5/AINOTE/Thor）、分发、docs/01 的 56 条决策语料。
 - **zai-org/ZCode**（Apache-2.0）——上游引擎：服务端、智能体、CLI 与桌面界面；中文语言包与 lucide 图标。
-- **jackwener/DSH-Android**（MIT，★1,184）——进程范式（android-env/EngineInstaller/boot-journal）+ hardline 底本 + Node/bash 预编译产物。
+- **jackwener/DSH-Android**（MIT，★1,216）——进程范式（android-env/EngineInstaller/boot-journal）+ hardline 底本 + Node/bash 预编译产物。
 - **MetaCubeX/mihomo**（GPL-3.0）——Clash Meta 内核（官方 release v1.19.35 未改动）。
 - **Chaquopy**（MIT）——安卓上的 CPython 3.12。
 - **Termux 社区**——40 个命令行组件的预编译包。

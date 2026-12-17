@@ -260,7 +260,7 @@ No root needed, no PC, no WebView — models connect directly to vendor APIs, th
 <ul>
 <li><strong>Tuya ZCode (涂鸦zcode)</strong> — TANGZHUO12's two Android-ZCode lines (square-screen / portrait); the origin of QCode. See <a href="#lineage--acknowledgments">Lineage &amp; acknowledgments</a>.</li>
 <li><strong>ZCode</strong> — the <a href="https://github.com/zai-org/ZCode">zai-org</a> upstream engine: server, agent, CLI, desktop UI (Apache-2.0). QCode doesn't fork it; the source is cloned and five patches apply at build time.</li>
-<li><strong>DSH-Android</strong> — <a href="https://github.com/jackwener/DSH-Android">jackwener</a>'s "Node in an app process" paradigm (★1,184): the process model the QCode shell follows, plus the hardline base text.</li>
+<li><strong>DSH-Android</strong> — <a href="https://github.com/jackwener/DSH-Android">jackwener</a>'s "Node in an app process" paradigm (★1,216): the process model the QCode shell follows, plus the hardline base text.</li>
 <li><strong>Termux's 40 packages</strong> — QCode's command-line toolchain: 40 Termux packages renamed <code>lib*.so</code> into jniLibs with 228 links in <code>files/bin</code> — <strong>no Termux app to install</strong>.</li>
 <li><strong>Guardrails</strong> — two layers: file-guard (file-scope hard wall; 810 JS lines / 3,047 Rust lines) and hardline (command floor; 760 JS lines / 2,836 Rust lines).</li>
 <li><strong>QCode</strong> — this project: the control-oriented agent built on the above (the phone handed to the agent to control).</li>
@@ -340,7 +340,7 @@ Full tables: [docs/02](docs/02-架构设计.md).
 <li><strong>TANGZHUO12</strong> — the author of the two Tuya ZCode lines: QCode's origin and visual starting point (the doodle-skin generation: LibTV icons, the zcool font, marker highlights); patches 0001/0002/0003 originate there.</li>
 <li><strong>AIMI_Lab</strong> — direction and final decisions, the real-device history (Q25/P26/N5/AINOTE/Thor), distribution, and the 56 decisions in docs/01.</li>
 <li><strong>zai-org/ZCode</strong> (Apache-2.0) — the upstream engine: server, agent, CLI, desktop UI; the Chinese language packs and lucide icons.</li>
-<li><strong>jackwener/DSH-Android</strong> (MIT, ★1,184) — the process paradigm (android-env / EngineInstaller / boot-journal) + hardline's source text + prebuilt Node/bash.</li>
+<li><strong>jackwener/DSH-Android</strong> (MIT, ★1,216) — the process paradigm (android-env / EngineInstaller / boot-journal) + hardline's source text + prebuilt Node/bash.</li>
 <li><strong>MetaCubeX/mihomo</strong> (GPL-3.0) — the Clash Meta kernel (official release v1.19.35, unmodified).</li>
 <li><strong>Chaquopy</strong> (MIT) — CPython 3.12 on Android.</li>
 <li><strong>The Termux community</strong> — 40 prebuilt command-line packages.</li>
