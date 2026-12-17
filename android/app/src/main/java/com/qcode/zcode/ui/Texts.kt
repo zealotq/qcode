@@ -194,7 +194,7 @@ object Texts {
     const val FILE_ACCESS_SCOPE = "文件访问范围"
     const val FILE_ACCESS_SCOPE_DOWNLOADS = "仅 Download 文件夹"
     const val FILE_ACCESS_SCOPE_STORAGE = "整个存储"
-    const val FILE_ACCESS_SCOPE_DOWNLOADS_DESC = "QCode 只能读写工作区和 Download 文件夹，范围外的访问会被拦截。"
+    const val FILE_ACCESS_SCOPE_DOWNLOADS_DESC = "QCode 只能读写工作区和 Download 文件夹。读、写、编辑工具会被硬性拦截；Bash 命令访问别处会被拒绝，但刻意绕过的写法挡不住。"
     const val FILE_ACCESS_SCOPE_STORAGE_DESC = "QCode 可以读写手机上的所有文件。"
     // 说明下面单独一行的提醒（和浏览器控制的开关一样，用户 2026-12-04 要求写明会重启引擎）。
     const val FILE_ACCESS_SCOPE_RESTART_HINT = "切换会重启引擎，正在运行的任务会中断。"

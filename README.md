@@ -16,10 +16,10 @@
 - **在手机上编安卓 App**：`zc init` → `zc build` → `zc install`，aapt2 / javac（ECJ）/ d8 / apksigner 随包带（约 30MB，不装 JDK）；2026-12-05 Q25 真机从编译到安装实测通过。
 - **pnpm + esbuild**：模型直接 `pnpm add`（扁平布局、安装脚本关掉、原生包闸门钉 esbuild 0.28.2 / rollup-wasm / TS 6.0.3）。
 
-### 安全护栏（本项目的护城河，1,530 行 Rust 化）
+### 安全护栏（本项目的护城河，1,570 行 Rust 化）
 
-- **文件护栏** `engine/file-guard.cjs`（785 行）：访问范围三档（storage / downloads / host）+ 受保护目录 + 拦截日志 `files/logs/file-guard.log`；Python 侧用审计钩子同套实现。
-- **命令底线** `engine/hardline.cjs`（745 行，改编自 DSH-Android，MIT）：递归删整库 / 删引擎密钥目录 / 写块设备 / 格式化 / fork 炸弹 / 下载内容直接交给 shell……**任何权限档位下都不跑，用户同意也不跑**。
+- **文件护栏** `engine/file-guard.cjs`（810 行）：访问范围三档（storage / downloads / host）+ 受保护目录 + 拦截日志 `files/logs/file-guard.log`；Python 侧用审计钩子同套实现。
+- **命令底线** `engine/hardline.cjs`（760 行，改编自 DSH-Android，MIT）：递归删整库 / 删引擎密钥目录 / 写块设备 / 格式化 / fork 炸弹 / 下载内容直接交给 shell……**任何权限档位下都不跑，用户同意也不跑**。
 - **Rust 化**（rust-anything 管线）：file-guard-rs + hardline-rs 经 napi-rs 桥交叉编译成 `libzcode-guard-{file,hardline}.so` 进 APK；**46 组测试套件 + 录制回放 gate（map --check 漂移门禁 / held-out / bench）**——offendingPath 比 JS 快 6.4 倍；kill switch `RUST_ANYTHING_UNIT_*=original` 随时回 JS。
 
 ### 进程与保活
@@ -37,7 +37,7 @@
 
 ### 界面
 
-- **八套主题**：Zai / Omarchy / Tokyo / Gruvbox / QWatermark / Terminal / OmLight / Eink + 跟随系统（系统深=终端风、浅=Omarchy 浅色）。
+- **六套主题**：跟随系统（深=Terminal、浅=OmLight）/ Omarchy / Gruvbox / Terminal / OmLight / Eink——Skin 枚举内部有八个值（Zai / Tokyo / QWatermark 不在选择器里）。
 - **28 个像素风图标**（Eink / Terminal 主题，`tools/gen-pixel-icons.py` 从素材生成，16×16 网格 omarchy 色板）。
 - **一个 APK 适配多形态**：方屏 / 手机 / 折叠内外屏 / 平板 / 横屏 / 桌面窗口——尺寸连续缩放（UiScale）+ 布局三分类（dock 左/底/内容限宽）。
 - **配置备份**：六存储快照（EnginePrefs / UiPrefs / setting.json / provider_config / MCP 登记 / 模块配置）→ 保存 / 恢复 / 删除 / 导出 Download/QCode/（卸载幸存）/ SAF 导入。
@@ -145,6 +145,8 @@ zcode-P26/
 | 护栏 Rust 移植（file-guard-rs / hardline-rs / builtin-skills-rs） | 本项目（rust-anything 管线，NDK 交叉编译） | MIT |
 
 完整的第三方清单见 [`docs/licenses/第三方程序.md`](docs/licenses/第三方程序.md)。
+
+**GPL-3.0 组件的对应源码**：bash 5.2.15 = Alpine aports 的 bash-static 5.2.15 源码 + 本仓 `tools/patch-bash.py`（只改一条指令 4 个字节的二进制补丁，原版和补丁版的指纹都记在脚本里，`tools/test-bash-patch.cjs` 出包前核对）；mihomo 内核 = [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo) v1.19.35 官方 release `mihomo-android-arm64-v8a` **未改动**（`tools/fetch-mihomo.py` 钉版本 + sha256 lock）。
 
 ## 文档
 
