@@ -39,7 +39,7 @@
 7. **原生 UI 一 APK 多形态**：UiScale 按窗口短边连续缩放 + layoutFormFor 三分类（dock 左/底/内容限宽）——方屏/手机/折叠内外屏/平板/横屏/桌面窗口通吃；展开折叠不重建（configChanges）。
 8. **手机级生命周期**：keepAlive 开关默认关 + 无任务 5 分钟闲停引擎（冷启 2-4s 拉回）；0003 补丁三层空闲回收（智能体进程 30min 整棵含 MCP 子进程 / 会话常驻池 2·4·5min / 插件管理进程 10min）——五个 env 可调，N5 真机实证回收精度到秒。
 9. **心跳保活**：`:main` 线程每 20s 一次 https generate_204 → uid 流量常新 → Hans 冻前查 importance=traffic → 挡冻（N5 五分钟冻解测试 IDLE-ALIVE 闭环；https 不是 http——cleartext 策略挡明文，v27 真机实证）。
-10. **模块系统 + 安全模式**：13 个模块三形态（bridge 起回环桥 / register 登记 MCP / prepare 预置）+ 3 个真开关（browser/ssh/mihomo）+ 崩溃归因（boot journal——连崩两次进安全模式只起核心模块，App 侧横幅一键恢复）。
+10. **模块系统 + 安全模式**：11 个模块三形态（bridge 起回环桥 / register 登记 MCP / prepare 预置）+ 3 个真开关（browser/ssh/mihomo）+ 崩溃归因（boot journal——连崩两次进安全模式只起核心模块，App 侧横幅一键恢复）。
 
 **EN 要点**：mirror 十件——three-process model; file-based handoff (statusFile; controller-driven restart with backoff/breaker/orphan quadruple-verification); upstream+patches not fork (five patches, front-door anchor ±5%); W^X toolchain (everything executable as lib*.so in nativeLibraryDir + files/bin symlinks); dual guardrails with honest disclosure (scope guard + command floor; "deliberate Bash bypass isn't blockable" documented on purpose); Rust port with record-replay (fingerprinted cases, 46 suites, gate 12, held-out, bench 6.4x, kill switch); one APK many form factors (UiScale + layout classes); phone-grade lifecycle (idle stop + three-tier reclaim, second-accurate on N5); heartbeat keep-alive (blocks Hans cgroup.freeze; https not http — cleartext policy); module system + safe mode (13 modules, boot-journal crash attribution).
 
@@ -238,6 +238,6 @@
 ## 附：写作备忘
 
 - **事实源**：docs/01（决策 56 条 + Q&A）/ docs/02（架构）/ docs/03（构建+环境表）/ docs/04（编年史 2106 行）/ docs/07（版本志）/ docs/research/t1-zcode-upstream.md（§2.9 版本全景 + §309 生态两派）/ docs/licenses/第三方程序.md / LICENSE。
-- **数字口径**（2026-12-17 核过）：护栏 JS 1,570（810+760）/ Rust crate 5,883（3,047+2,836 含 napi 胶）/ 46 套件 / 395 单测 / engine.zip 2583 文件 / APK 186,660,069 B / 主题 6 档（Skin 8 值）/ termux 228 链接 / 模块 13（真开关 3）。
+- **数字口径**（2026-12-17 核过）：护栏 JS 1,570（810+760）/ Rust crate 5,883（3,047+2,836 含 napi 胶）/ 46 套件 / 395 单测 / engine.zip 2583 文件 / APK 186,660,069 B / 主题 6 档（Skin 8 值）/ termux 228 链接 / 模块 11（真开关 3）。
 - **敏感面纪律**：CN/EN 全文**不出现** tailnet IP、序列号、privacy 库引用、订阅 URL、key——个人部署细节只留 docs/04 编年史（D1 裁决）。**TANGZHUO12/AIMI_Lab 是公开名（GitHub 仓 + LICENSE 版权人），可出现。**
 - **落地顺序**：① CN 按 §1-§8 补进 README（现有构建/目录/截图/许可表/文档节保留）② README.en.md 逐节对译 ③ 互链 ④ Release notes 同步。
