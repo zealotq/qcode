@@ -69,6 +69,12 @@ P26 尺寸（1440×1300）模拟器，v30 实捕。同一个 APK 适配方屏/�
 |---|---|---|
 | <img src="docs/screenshots/p26-appearance.png" alt="外观主题" width="260"> | <img src="docs/screenshots/p26-skills.png" alt="技能" width="260"> | <img src="docs/screenshots/p26-backup.png" alt="配置备份" width="260"> |
 
+**E-Ink 实机（AINOTE A2Turbo · Eink 主题）**
+
+| 新建任务 | 权限：SSH · ADB · 心跳保活 | 外观主题 |
+|---|---|---|
+| <img src="docs/screenshots/ainote-newtask.png" alt="E-Ink 实机：新建任务" width="200"> | <img src="docs/screenshots/ainote-permissions.png" alt="E-Ink 实机：权限页" width="200"> | <img src="docs/screenshots/ainote-appearance.png" alt="E-Ink 实机：外观主题" width="200"> |
+
 **形态对照**
 
 | Q25 尺寸（720×720，基准档） | P26 尺寸（放大一成档） |

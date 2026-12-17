@@ -69,6 +69,12 @@ P26 size (1440×1300) emulator, captured from v30. The same APK fits square scre
 |---|---|---|
 | <img src="docs/screenshots/p26-appearance.png" alt="appearance themes" width="260"> | <img src="docs/screenshots/p26-skills.png" alt="skills" width="260"> | <img src="docs/screenshots/p26-backup.png" alt="config backup" width="260"> |
 
+**E-Ink on a real device (AINOTE A2Turbo · Eink theme)**
+
+| New task | Permissions: SSH · ADB · heartbeat | Appearance themes |
+|---|---|---|
+| <img src="docs/screenshots/ainote-newtask.png" alt="new task on e-ink" width="200"> | <img src="docs/screenshots/ainote-permissions.png" alt="permissions page on e-ink" width="200"> | <img src="docs/screenshots/ainote-appearance.png" alt="appearance themes on e-ink" width="200"> |
+
 **Form factors**
 
 | Q25 size (720×720, base tier) | P26 size (the 1.1× tier) |
