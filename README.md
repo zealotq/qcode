@@ -1,5 +1,7 @@
 <div align="center" markdown="1">
 
+<img src="docs/screenshots/app-icon.png" alt="QCode" width="128">
+
 # QCode
 
 在手机上本地运行的智能体引擎。服务端、智能体跑在 App 自己的进程里（Node 24），界面是原生安卓程序（Kotlin / Compose）。
@@ -74,12 +76,6 @@ P26 尺寸（1440×1300）模拟器，v30 实捕。同一个 APK 适配方屏/�
 | 新建任务 | 权限：SSH · ADB · 心跳保活 | 外观主题 |
 |---|---|---|
 | <img src="docs/screenshots/ainote-newtask.png" alt="E-Ink 实机：新建任务" width="200"> | <img src="docs/screenshots/ainote-permissions.png" alt="E-Ink 实机：权限页" width="200"> | <img src="docs/screenshots/ainote-appearance.png" alt="E-Ink 实机：外观主题" width="200"> |
-
-**形态对照**
-
-| Q25 尺寸（720×720，基准档） | P26 尺寸（放大一成档） |
-|---|---|
-| <img src="docs/screenshots/q25-newtask.png" alt="Q25 尺寸" width="300"> | <img src="docs/screenshots/p26-newtask.png" alt="P26 尺寸" width="300"> |
 
 ## 快速开始
 

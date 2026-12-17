@@ -1,5 +1,7 @@
 <div align="center" markdown="1">
 
+<img src="docs/screenshots/app-icon.png" alt="QCode" width="128">
+
 # QCode
 
 An agent engine that runs locally on your phone. The server and the agent run inside the App's own processes (Node 24); the UI is a native Android app (Kotlin / Compose).
@@ -74,12 +76,6 @@ P26 size (1440×1300) emulator, captured from v30. The same APK fits square scre
 | New task | Permissions: SSH · ADB · heartbeat | Appearance themes |
 |---|---|---|
 | <img src="docs/screenshots/ainote-newtask.png" alt="new task on e-ink" width="200"> | <img src="docs/screenshots/ainote-permissions.png" alt="permissions page on e-ink" width="200"> | <img src="docs/screenshots/ainote-appearance.png" alt="appearance themes on e-ink" width="200"> |
-
-**Form factors**
-
-| Q25 size (720×720, base tier) | P26 size (the 1.1× tier) |
-|---|---|
-| <img src="docs/screenshots/q25-newtask.png" alt="Q25 size" width="300"> | <img src="docs/screenshots/p26-newtask.png" alt="P26 size" width="300"> |
 
 ## Quick Start
 
