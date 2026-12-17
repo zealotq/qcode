@@ -5,7 +5,7 @@
 # QCode
 
 在手机上本地运行的智能体引擎。服务端、智能体跑在 App 自己的进程里（Node 24），界面是原生安卓程序（Kotlin / Compose）。
-不用 root，不用电脑，不套 WebView——模型直连厂商 API，命令行工具链随包自带，智能体自己操作手机、编安卓 App、干活。
+SSH双向，adb自配对，root开关，模型直连厂商 API，命令行工具链随包自带，智能体自己操作手机、编安卓 App、干活。
 
 ![Version](docs/badges/version.png)
 ![Android](docs/badges/android.png)
