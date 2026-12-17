@@ -14,7 +14,7 @@
 ![Root](docs/badges/root.png)
 ![License](docs/badges/license.png)
 
-**[下载 APK](https://github.com/zealotq/qcode/releases/tag/v31)** · **[快速开始](#快速开始)** · **[功能](#能做什么)** · **[架构](#架构)** · **[从源码构建](#开发者)** · **[English](README.en.md)**
+**[下载 APK](https://github.com/zealotq/qcode/releases/tag/v32)** · **[快速开始](#快速开始)** · **[功能](#能做什么)** · **[架构](#架构)** · **[从源码构建](#开发者)** · **[English](README.en.md)**
 
 </div>
 
@@ -79,7 +79,7 @@ P26 尺寸（1440×1300）模拟器，v30 实捕。同一个 APK 适配方屏/�
 
 ## 快速开始
 
-1. 从 [Release v31](https://github.com/zealotq/qcode/releases/tag/v31) 下载 APK 侧载（arm64，Android 10+；debug 签名——同钥匙覆盖安装不丢数据）。
+1. 从 [Release v32](https://github.com/zealotq/qcode/releases/tag/v32) 下载 APK 侧载（arm64，Android 10+；debug 签名——同钥匙覆盖安装不丢数据）。
 2. 设置 → 权限 → 开「所有文件访问」→ 选文件范围（默认仅 Download）。
 3. 设置 → 模型供应商：接 OpenAI 兼容端点（本地网关或厂商 API）；本地模型也可用 env 预置（`ZCODE_QWEN_BASE_URL / API_KEY / MODEL`，不设则跳过）。
 4. 直接派活。用到哪项权限，App 会引导你开。控制系三件的开关都在权限页：SSH 服务器（:8022）、ADB 自调试（首次在系统「无线调试」里配对一次）、Root 权限。

@@ -14,7 +14,7 @@ No root needed, no PC, no WebView — models connect directly to vendor APIs, th
 ![Root](docs/badges/root.png)
 ![License](docs/badges/license.png)
 
-**[Download APK](https://github.com/zealotq/qcode/releases/tag/v31)** · **[Quick Start](#quick-start)** · **[Features](#what-it-can-do)** · **[Architecture](#architecture)** · **[Build from Source](#developer)** · **[简体中文](README.md)**
+**[Download APK](https://github.com/zealotq/qcode/releases/tag/v32)** · **[Quick Start](#quick-start)** · **[Features](#what-it-can-do)** · **[Architecture](#architecture)** · **[Build from Source](#developer)** · **[简体中文](README.md)**
 
 </div>
 
@@ -79,7 +79,7 @@ P26 size (1440×1300) emulator, captured from v30. The same APK fits square scre
 
 ## Quick Start
 
-1. Download the APK from [Release v31](https://github.com/zealotq/qcode/releases/tag/v31) and sideload it (arm64, Android 10+; debug-signed — an overlay install with the same key preserves data).
+1. Download the APK from [Release v32](https://github.com/zealotq/qcode/releases/tag/v32) and sideload it (arm64, Android 10+; debug-signed — an overlay install with the same key preserves data).
 2. Settings → Permissions → enable "all files access" → pick the file scope (default: Download only).
 3. Settings → model providers: any OpenAI-compatible endpoint (local gateway or vendor API); a local model can also be preset via env (`ZCODE_QWEN_BASE_URL / API_KEY / MODEL` — unset, the preset is skipped).
 4. Put it to work. Each capability guides you to its permission when first used. The trio's switches all live on the permissions page: SSH server (:8022), ADB self-debug (pairs once in the system's "wireless debugging"), and Root access.

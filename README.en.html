@@ -55,7 +55,7 @@ strong { font-weight: 600; }
 <main>
 <div align="center">
 <p><img src="docs/screenshots/app-icon.png" alt="QCode" width="128"></p>
-<h1>QCode</h1>
+<h1 id="qcode">QCode</h1>
 <p>An agent engine that runs locally on your phone. The server and the agent run inside the App's own processes (Node 24); the UI is a native Android app (Kotlin / Compose).
 No root needed, no PC, no WebView — models connect directly to vendor APIs, the command-line toolchain ships inside the APK, and the agent operates the phone, builds Android apps, and does the work itself.</p>
 <p><img alt="Version" src="docs/badges/version.png" />
@@ -64,10 +64,10 @@ No root needed, no PC, no WebView — models connect directly to vendor APIs, th
 <img alt="Engine" src="docs/badges/engine.png" />
 <img alt="Root" src="docs/badges/root.png" />
 <img alt="License" src="docs/badges/license.png" /></p>
-<p><strong><a href="https://github.com/zealotq/qcode/releases/tag/v31">Download APK</a></strong> · <strong><a href="#quick-start">Quick Start</a></strong> · <strong><a href="#what-it-can-do">Features</a></strong> · <strong><a href="#architecture">Architecture</a></strong> · <strong><a href="#developer">Build from Source</a></strong> · <strong><a href="README.html">简体中文</a></strong></p>
+<p><strong><a href="https://github.com/zealotq/qcode/releases/tag/v32">Download APK</a></strong> · <strong><a href="#quick-start">Quick Start</a></strong> · <strong><a href="#what-it-can-do">Features</a></strong> · <strong><a href="#architecture">Architecture</a></strong> · <strong><a href="#developer">Build from Source</a></strong> · <strong><a href="README.html">简体中文</a></strong></p>
 </div>
 <hr />
-<h2>Highlights</h2>
+<h2 id="highlights">Highlights</h2>
 <ul>
 <li><strong>The phone is the server</strong> — the Node 24 engine and the agent are embedded in the App's own processes: nothing to install, nothing to rent; models connect directly to vendor APIs and it works on the phone's own network.</li>
 <li><strong>It operates the phone itself</strong> — the control trio: ADB self-debug, Root control, two-way SSH (next section); plus built-in browser control and a mihomo proxy for the network.</li>
@@ -76,14 +76,14 @@ No root needed, no PC, no WebView — models connect directly to vendor APIs, th
 <li><strong>Alive on domestic ROMs</strong> — a <code>:main</code> heartbeat blocks the OPlus Hans freezer every 20s (a five-minute freeze test on the N5 came back IDLE-ALIVE) + idle stop after 5 minutes + three-tier idle reclaim (second-accurate on the N5).</li>
 <li><strong>Config comes back</strong> — a six-store snapshot: save / restore / delete / export to Download (<strong>survives uninstall</strong>) / SAF import; 12 built-in skills; six themes + 28 pixel icons.</li>
 </ul>
-<h2>The control trio</h2>
+<h2 id="the-control-trio">The control trio</h2>
 <p>What sets QCode apart from "an agent you can chat with on a phone": the agent doesn't just talk — it <strong>operates the phone itself</strong>, and reaches out from the phone. All three switches live in Settings → Permissions.</p>
 <ul>
 <li><strong>ADB self-debug</strong> — LADB-style wireless ADB: pair once in the system's "wireless debugging" (mDNS auto-discovery) and the agent owns an adb — <code>dumpsys</code> on its own memory and battery, <code>am</code> to launch apps, install/uninstall APKs, read the activity stack. No PC, no root.</li>
 <li><strong>Root control</strong> — a permissions-page switch (default off; toggling restarts the engine): with it on, the agent's commands run through su for elevation, beyond the file-access scope; the guardrails strip the su prefix and still check the inner command, and the catastrophic floor still blocks — <strong>elevation never exempts a check</strong>. On a rooted phone, this is the line between "can look" and "can manage".</li>
 <li><strong>Two-way SSH</strong> — inbound: the engine spawns a built-in sshd on :8022 (Termux OpenSSH 10.6; a permissions-page switch, default off — it is an elevation channel, not something to open without consent), and a PC connects over tailnet/LAN to drive the phone, public-key login, scp/sftp complete; outbound: ssh/scp/sftp clients ship in the package, so the agent SSHes from the phone into a PC, a server, or another phone to do the work.</li>
 </ul>
-<h2>Screenshots</h2>
+<h2 id="screenshots">Screenshots</h2>
 <p>P26 size (1440×1300) emulator, captured from v30. The same APK fits square screens, phones, foldables, tablets, landscape, and desktop windows.</p>
 <p><strong>Main screens · light</strong></p>
 <table>
@@ -201,14 +201,14 @@ No root needed, no PC, no WebView — models connect directly to vendor APIs, th
 </tr>
 </tbody>
 </table>
-<h2>Quick Start</h2>
+<h2 id="quick-start">Quick Start</h2>
 <ol>
-<li>Download the APK from <a href="https://github.com/zealotq/qcode/releases/tag/v31">Release v31</a> and sideload it (arm64, Android 10+; debug-signed — an overlay install with the same key preserves data).</li>
+<li>Download the APK from <a href="https://github.com/zealotq/qcode/releases/tag/v32">Release v32</a> and sideload it (arm64, Android 10+; debug-signed — an overlay install with the same key preserves data).</li>
 <li>Settings → Permissions → enable "all files access" → pick the file scope (default: Download only).</li>
 <li>Settings → model providers: any OpenAI-compatible endpoint (local gateway or vendor API); a local model can also be preset via env (<code>ZCODE_QWEN_BASE_URL / API_KEY / MODEL</code> — unset, the preset is skipped).</li>
 <li>Put it to work. Each capability guides you to its permission when first used. The trio's switches all live on the permissions page: SSH server (:8022), ADB self-debug (pairs once in the system's "wireless debugging"), and Root access.</li>
 </ol>
-<h2>What it can do</h2>
+<h2 id="what-it-can-do">What it can do</h2>
 <p><strong>Engine &amp; guardrails</strong></p>
 <ul>
 <li>The Node 24 engine is embedded (libnode 78MB + engine.zip ~2,580 files, sha-versioned directories + an orphan guard); server ready in ~1.2s (readyMs=1155, measured on the N5), NODE_COMPILE_CACHE speeds restarts.</li>
@@ -244,7 +244,7 @@ No root needed, no PC, no WebView — models connect directly to vendor APIs, th
 <li>Plugins: the market + live iframe panels + a plugin-management process of its own (reclaimed after 10 idle minutes — it alone costs ~200MB).</li>
 <li>Skills &amp; updates: 12 built-in skills (dual-copy sync, no restart); a system notification when tasks finish (lock-screen visible); the profile page ends with an about card (app version, engine kernel, AIMI_Lab work, credits in both languages).</li>
 </ul>
-<h2>Architecture</h2>
+<h2 id="architecture">Architecture</h2>
 <pre><code>:main (Compose shell) ── statusFile ──:engine (Node 24: main.mjs → 11 modules → server :42626 → agent → 6 MCP children)
   │  hb-keepalive thread (20s, blocks Hans)      │ fork/exec (libdshnode.so)
   │  EngineController (backoff/breaker/orphan)   :python (Chaquopy, own process)
@@ -256,7 +256,7 @@ No root needed, no PC, no WebView — models connect directly to vendor APIs, th
 <li>Everything executable is a <code>lib*.so</code> in nativeLibraryDir (W^X), linked from <code>files/bin</code>.</li>
 </ul>
 <p>Details: <a href="docs/02-架构设计.md">docs/02-架构设计.md</a>.</p>
-<h2>Terminology</h2>
+<h2 id="terminology">Terminology</h2>
 <ul>
 <li><strong>Tuya ZCode (涂鸦zcode)</strong> — TANGZHUO12's two Android-ZCode lines (square-screen / portrait); the origin of QCode. See <a href="#lineage--acknowledgments">Lineage &amp; acknowledgments</a>.</li>
 <li><strong>ZCode</strong> — the <a href="https://github.com/zai-org/ZCode">zai-org</a> upstream engine: server, agent, CLI, desktop UI (Apache-2.0). QCode doesn't fork it; the source is cloned and five patches apply at build time.</li>
@@ -265,9 +265,9 @@ No root needed, no PC, no WebView — models connect directly to vendor APIs, th
 <li><strong>Guardrails</strong> — two layers: file-guard (file-scope hard wall; 810 JS lines / 3,047 Rust lines) and hardline (command floor; 760 JS lines / 2,836 Rust lines).</li>
 <li><strong>QCode</strong> — this project: the control-oriented agent built on the above (the phone handed to the agent to control).</li>
 </ul>
-<h2>Requirements</h2>
+<h2 id="requirements">Requirements</h2>
 <p>Android 10+, arm64-v8a; the APK is ~178MB (500MB free space recommended); model API access (direct or a local gateway).</p>
-<h2>Current limitations</h2>
+<h2 id="current-limitations">Current limitations</h2>
 <ul>
 <li><strong>Debug signing</strong>: the Release is a debug build (the formal key lives nowhere — settled in docs/04). Same-key overlays preserve data; re-keying/downgrading means uninstall + reinstall (data loss). Sideload may show "blocked by Play Protect" — verify the SHA-256, then tap "install anyway".</li>
 <li><strong>The guardrails are not a kernel wall</strong>: no Landlock on 5.10 — the hard wall only covers the Node file interface; Bash is a pre-execution check, and a deliberate bypass is not blockable (the floor catches catastrophes, not determined workarounds).</li>
@@ -277,7 +277,7 @@ No root needed, no PC, no WebView — models connect directly to vendor APIs, th
 <li><strong>W^X</strong>: files/bin links point into nativeLibraryDir — overlay installs that delete the old directory break them (fixed twice); new musl-static programs get in-process tests first.</li>
 <li><strong>Python limits</strong>: Chaquopy has no multiprocessing (flake8 doesn't fit — its three underpinnings do); asyncio/numpy/pandas-style native extensions are limited (Pillow ships).</li>
 </ul>
-<h2>Developer</h2>
+<h2 id="developer">Developer</h2>
 <details>
 <summary><b>Build from source</b></summary>
 
@@ -333,7 +333,7 @@ Full tables: [docs/02](docs/02-架构设计.md).
 
 </details>
 
-<h2>Lineage &amp; acknowledgments</h2>
+<h2 id="lineage--acknowledgments">Lineage &amp; acknowledgments</h2>
 <p><strong>QCode is a new project; it originates from Tuya ZCode (涂鸦zcode).</strong> The Android-ZCode ecosystem splits into two schools: remote-control (the phone drives a desktop) and local (the engine goes on-device). The local school's leaders are TANGZHUO12's two Tuya lines — the square-screen <a href="https://github.com/TANGZHUO12/zcode-P26"><code>zcode-P26</code></a> (v1.3→v1.5.7) and the portrait <a href="https://github.com/TANGZHUO12/zcode-android"><code>zcode-android</code></a> (v1.3→1.6.2) — the only ones with "native UI + no root + no developer mode + real toolchains"; toolchains the two lines carried themselves, not via Termux (the portrait line's git 2.56 was self-built). On 2026-12-08 an erhai device carried the square-screen clone into master, and QCode set out from there.</p>
 <p><strong>But QCode heads a different way — a control-oriented agent.</strong> The Tuya lines turned the phone into a development machine; QCode hands the phone to the agent to control: guardrails let it roam, sshd/ADB let it operate itself, browser and mihomo let it browse itself, heartbeat and reclaim keep it alive on domestic ROMs; the toolchain switched to repackaged Termux packages (40 packages, 228 links — no more self-building).</p>
 <ul>
@@ -350,7 +350,7 @@ Full tables: [docs/02](docs/02-架构设计.md).
 <li><strong>rust-anything</strong> — the record-replay / gate / bench / mutate pipeline behind the Rust port.</li>
 </ul>
 <p><strong>Corresponding source for GPL-3.0</strong>: bash = Alpine aports source + <code>tools/patch-bash.py</code> (a 4-byte patch, both fingerprints recorded + test-bash-patch verified); mihomo = the MetaCubeX official release, unmodified (version + sha lock point at the source). Full list: <a href="docs/licenses/第三方程序.md">docs/licenses/第三方程序.md</a>.</p>
-<h2>Version history</h2>
+<h2 id="version-history">Version history</h2>
 <ul>
 <li><strong>1.2 → 1.5.2</strong>: the dock UI redo + stock themes, one APK many form factors, bare-command fixes, on-device APK building, built-in Python/pnpm/git/read_document, the command floor, the frontend toolchain — <a href="docs/07-版本志.md">docs/07</a>.</li>
 <li><strong>1.6</strong> (12-09~12): named QCode + full rebranding, 28 pixel icons, Eink animations, ADB multi-device, modularization + safe mode, ssh-bridge.</li>
@@ -359,11 +359,11 @@ Full tables: [docs/02](docs/02-架构设计.md).
 <li><strong>1.7.2 / v31</strong> (12-17): the emulator translation-layer env fallback (engine-env.json), the shell-side skip-login flag, and the full README rewrite (control trio, terminology, 23 captured screenshots, local badges).</li>
 <li><strong>1.7.3 / v32</strong> (12-17, final): the settings update-check card is gone (no more accidental upgrades); the profile page gains an about card (app version, engine kernel, AIMI_Lab work, credits in both languages).</li>
 </ul>
-<h2>Disclaimer</h2>
+<h2 id="disclaimer">Disclaimer</h2>
 <p>QCode is a community project built on the <a href="https://github.com/zai-org/ZCode">ZCode</a> engine (Apache-2.0) and the process paradigm of <a href="https://github.com/jackwener/DSH-Android">DSH-Android</a>, originating from TANGZHUO12's square-screen Tuya ZCode line. It is not affiliated with, nor endorsed by, those projects or their trademark holders. "QCode", "Tuya ZCode", "涂鸦zcode", "ZCode", "DSH" and related marks belong to their respective owners.</p>
-<h2>License</h2>
+<h2 id="license">License</h2>
 <p><a href="LICENSE">MIT</a> (© 2026 zealotq). The bundled third-party components (Node.js, ZCode, mihomo, Chaquopy, Termux packages, bash, the aapt2 toolchain, …) follow their own licenses; full list: <a href="docs/licenses/第三方程序.md">docs/licenses/第三方程序.md</a>.</p>
-<h2>Documentation</h2>
+<h2 id="documentation">Documentation</h2>
 <p><a href="docs/01-决策与对齐.md">01 decisions</a> (56 recorded) · <a href="docs/02-架构设计.md">02 architecture</a> · <a href="docs/03-构建与安装.md">03 building</a> · <a href="docs/04-进度日志.md">04 chronicle</a> (2,100 lines) · <a href="docs/05-下一步工作计划.md">05 plans</a> · <a href="docs/06-工具链.md">06 toolchain</a> · <a href="docs/07-版本志.md">07 version log</a> · <a href="docs/08-GITHUB-说明大纲.md">08 outline</a> · docs/协议·design·research · <a href="tools/desktop-skin/">tools/desktop-skin</a> (desktop skin injection)</p>
 </main>
 </body>

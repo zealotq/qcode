@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
 """README.md → README.html（GitHub 风预览，图片相对路径原样保留）。"""
-import markdown, sys, pathlib
+import markdown, sys, pathlib, re
+
+def gh_slug(value, separator):
+    r"""GitHub 锚点同款：小写、只留 \w/空格/横线（CJK 保留）、每个空格一个横线（不合并——
+    「Lineage & acknowledgments」去掉 & 后是双空格，GitHub 给 lineage--acknowledgments）。"""
+    value = re.sub(r"[^\w\s-]", "", value.strip().lower())
+    return re.sub(r"\s", separator, value)
 
 src = pathlib.Path(sys.argv[1])
 dst = pathlib.Path(sys.argv[2])
 text = src.read_text(encoding="utf-8")
-body = markdown.markdown(text, extensions=["tables", "fenced_code", "attr_list", "sane_lists", "md_in_html"])
+body = markdown.markdown(text, extensions=["tables", "fenced_code", "attr_list", "sane_lists", "md_in_html", "toc"], extension_configs={"toc": {"slugify": gh_slug}})
 
 css = """
 :root { color-scheme: light dark; }
