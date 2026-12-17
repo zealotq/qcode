@@ -21,11 +21,19 @@ No root needed, no PC, no WebView — models connect directly to vendor APIs, th
 ## Highlights
 
 - **The phone is the server** — the Node 24 engine and the agent are embedded in the App's own processes: nothing to install, nothing to rent; models connect directly to vendor APIs and it works on the phone's own network.
+- **It operates the phone itself** — the control trio: ADB self-debug, Root control, two-way SSH (next section); plus built-in browser control and a mihomo proxy for the network.
 - **The agent builds Android apps on the phone** — `zc init` → `build` → `install`: aapt2/javac/d8/apksigner ship in the package (no JDK install); code changes are compiled, installed, and verified on the spot. Verified end-to-end on a real Q25.
 - **Guardrails let it roam** — two file-scope levels + a command floor (catastrophic commands never run at any level, even with user consent) + **1,570 lines of guardrails ported to Rust**, every behavior pinned by a record-replay gate (46 suites + held-out + mutate acceptance), with kill switches back to JS; Root access is an optional switch — su elevation is still checked, elevation never exempts.
-- **It operates the phone itself** — sshd :8022 for remote driving, LADB-style ADB self-debug (the agent runs dumpsys on its own memory and battery), built-in browser control, mihomo proxy for the network.
 - **Alive on domestic ROMs** — a `:main` heartbeat blocks the OPlus Hans freezer every 20s (a five-minute freeze test on the N5 came back IDLE-ALIVE) + idle stop after 5 minutes + three-tier idle reclaim (second-accurate on the N5).
 - **Config comes back** — a six-store snapshot: save / restore / delete / export to Download (**survives uninstall**) / SAF import; 12 built-in skills; six themes + 28 pixel icons.
+
+## The control trio
+
+What sets QCode apart from "an agent you can chat with on a phone": the agent doesn't just talk — it **operates the phone itself**, and reaches out from the phone. All three switches live in Settings → Permissions.
+
+- **ADB self-debug** — LADB-style wireless ADB: pair once in the system's "wireless debugging" (mDNS auto-discovery) and the agent owns an adb — `dumpsys` on its own memory and battery, `am` to launch apps, install/uninstall APKs, read the activity stack. No PC, no root.
+- **Root control** — a permissions-page switch (default off; toggling restarts the engine): with it on, the agent's commands run through su for elevation, beyond the file-access scope; the guardrails strip the su prefix and still check the inner command, and the catastrophic floor still blocks — **elevation never exempts a check**. On a rooted phone, this is the line between "can look" and "can manage".
+- **Two-way SSH** — inbound: the engine spawns a built-in sshd on :8022 (Termux OpenSSH 10.6; a permissions-page switch, default off — it is an elevation channel, not something to open without consent), and a PC connects over tailnet/LAN to drive the phone, public-key login, scp/sftp complete; outbound: ssh/scp/sftp clients ship in the package, so the agent SSHes from the phone into a PC, a server, or another phone to do the work.
 
 ## Screenshots
 
@@ -46,7 +54,7 @@ P26 size (1440×1440) emulator, light. The same APK fits square screens, phones,
 1. Download the APK from [Release v30](https://github.com/zealotq/qcode/releases/tag/v30) and sideload it (arm64, Android 10+; debug-signed — an overlay install with the same key preserves data).
 2. Settings → Permissions → enable "all files access" → pick the file scope (default: Download only).
 3. Settings → model providers: any OpenAI-compatible endpoint (local gateway or vendor API); a local model can also be preset via env (`ZCODE_QWEN_BASE_URL / API_KEY / MODEL` — unset, the preset is skipped).
-4. Put it to work. Each capability guides you to its permission when first used. Remote and debugging: sshd :8022 and ADB self-debug both live on the permissions page (the latter pairs once in the system's "wireless debugging").
+4. Put it to work. Each capability guides you to its permission when first used. The trio's switches all live on the permissions page: SSH server (:8022), ADB self-debug (pairs once in the system's "wireless debugging"), and Root access.
 
 ## What it can do
 
@@ -69,7 +77,7 @@ P26 size (1440×1440) emulator, light. The same APK fits square screens, phones,
 
 **Remote & keep-alive**
 
-- sshd :8022 (spawned by the engine, tailnet-reachable, public-key login) + ADB self-debug (LADB-style wireless).
+- Two-way SSH: inbound sshd :8022 (engine-spawned, tailnet-reachable, public-key login, scp/sftp complete) + outbound ssh/scp/sftp clients; ADB self-debug (LADB-style wireless, mDNS discovery); the Root elevation switch (see [The control trio](#the-control-trio)).
 - Heartbeat keep-alive: the `:main` thread hits https generate_204 every 20s to block the Hans freeze; an EngineService curl loop is the second insurance. Idle stop: keep-alive defaults off + the engine stops after 5 idle minutes (an incoming task brings it back); a PARTIAL_WAKE_LOCK is held during tasks (CPU only, no screen).
 - Three-tier idle reclaim: agent processes 30min whole-tree (incl. MCP children) / session pool 5min / plugin process 10min, five envs tunable.
 - Config backup: a six-store snapshot → `files/backups/`; save / restore (stop → write back → start) / delete / **export to Download/QCode/** (MediaStore — survives uninstall) / import (SAF + schemaVersion check).
