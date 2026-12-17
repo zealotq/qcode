@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QCode</title>
+<style>
+:root { color-scheme: light dark; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 24px 16px 80px; background: #ffffff; color: #1f2328;
+  font: 16px/1.6 -apple-system, "Segoe UI", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", Helvetica, Arial, sans-serif; }
+main { max-width: 980px; margin: 0 auto; }
+h1, h2, h3 { font-weight: 600; line-height: 1.25; margin-top: 24px; margin-bottom: 16px; }
+h1 { font-size: 2em; padding-bottom: .3em; border-bottom: 1px solid #d8dee4; }
+h2 { font-size: 1.5em; padding-bottom: .3em; border-bottom: 1px solid #d8dee4; }
+h3 { font-size: 1.25em; }
+p { margin-top: 0; margin-bottom: 16px; }
+a { color: #0969da; text-decoration: none; }
+a:hover { text-decoration: underline; }
+div[align="center"] { text-align: center; }
+img { max-width: 100%; }
+table { border-collapse: collapse; max-width: 100%; margin-bottom: 16px; }
+table img { display: block; }
+td, th { border: 1px solid #d8dee4; padding: 6px 13px; }
+th { background: #f6f8fa; font-weight: 600; }
+tr { background: #ffffff; }
+tr:nth-child(2n) { background: #f6f8fa; }
+code { font: .85em/1.45 ui-monospace, "SFMono-Regular", "Cascadia Code", Menlo, Consolas, monospace;
+  background: #f0f1f2; padding: .2em .4em; border-radius: 6px; }
+pre { background: #f6f8fa; padding: 16px; border-radius: 6px; overflow: auto; line-height: 1.45; }
+pre code { background: transparent; padding: 0; font-size: 85%; }
+blockquote { margin: 0 0 16px; padding: 0 1em; color: #59636e; border-left: .25em solid #d8dee4; }
+hr { height: 1px; border: 0; background: #d8dee4; margin: 24px 0; }
+ul, ol { margin-top: 0; padding-left: 2em; }
+li { margin-bottom: .25em; }
+details { margin-bottom: 16px; }
+summary { cursor: pointer; }
+strong { font-weight: 600; }
+@media (prefers-color-scheme: dark) {
+  body { background: #0d1117; color: #e6edf3; }
+  h1, h2 { border-bottom-color: #3d444d; }
+  a { color: #4493f8; }
+  td, th { border-color: #3d444d; }
+  th { background: #151b23; }
+  tr { background: #0d1117; }
+  tr:nth-child(2n) { background: #151b23; }
+  code { background: #262c36; }
+  pre { background: #151b23; }
+  blockquote { color: #9198a1; border-left-color: #3d444d; }
+  hr { background: #3d444d; }
+}
+</style>
+</head>
+<body>
+<main>
+<div align="center">
+<p><img src="docs/screenshots/app-icon.png" alt="QCode" width="128"></p>
+<h1>QCode</h1>
+<p>An agent engine that runs locally on your phone. The server and the agent run inside the App's own processes (Node 24); the UI is a native Android app (Kotlin / Compose).
+No root needed, no PC, no WebView — models connect directly to vendor APIs, the command-line toolchain ships inside the APK, and the agent operates the phone, builds Android apps, and does the work itself.</p>
+<p><img alt="Version" src="docs/badges/version.png" />
+<img alt="Android" src="docs/badges/android.png" />
+<img alt="ABI" src="docs/badges/abi.png" />
+<img alt="Engine" src="docs/badges/engine.png" />
+<img alt="Root" src="docs/badges/root.png" />
+<img alt="License" src="docs/badges/license.png" /></p>
+<p><strong><a href="https://github.com/zealotq/qcode/releases/tag/v31">Download APK</a></strong> · <strong><a href="#quick-start">Quick Start</a></strong> · <strong><a href="#what-it-can-do">Features</a></strong> · <strong><a href="#architecture">Architecture</a></strong> · <strong><a href="#developer">Build from Source</a></strong> · <strong><a href="README.html">简体中文</a></strong></p>
+</div>
+<hr />
+<h2>Highlights</h2>
+<ul>
+<li><strong>The phone is the server</strong> — the Node 24 engine and the agent are embedded in the App's own processes: nothing to install, nothing to rent; models connect directly to vendor APIs and it works on the phone's own network.</li>
+<li><strong>It operates the phone itself</strong> — the control trio: ADB self-debug, Root control, two-way SSH (next section); plus built-in browser control and a mihomo proxy for the network.</li>
+<li><strong>The agent builds Android apps on the phone</strong> — <code>zc init</code> → <code>build</code> → <code>install</code>: aapt2/javac/d8/apksigner ship in the package (no JDK install); code changes are compiled, installed, and verified on the spot. Verified end-to-end on a real Q25.</li>
+<li><strong>Guardrails let it roam</strong> — two file-scope levels + a command floor (catastrophic commands never run at any level, even with user consent) + <strong>1,570 lines of guardrails ported to Rust</strong>, every behavior pinned by a record-replay gate (46 suites + held-out + mutate acceptance), with kill switches back to JS; Root access is an optional switch — su elevation is still checked, elevation never exempts.</li>
+<li><strong>Alive on domestic ROMs</strong> — a <code>:main</code> heartbeat blocks the OPlus Hans freezer every 20s (a five-minute freeze test on the N5 came back IDLE-ALIVE) + idle stop after 5 minutes + three-tier idle reclaim (second-accurate on the N5).</li>
+<li><strong>Config comes back</strong> — a six-store snapshot: save / restore / delete / export to Download (<strong>survives uninstall</strong>) / SAF import; 12 built-in skills; six themes + 28 pixel icons.</li>
+</ul>
+<h2>The control trio</h2>
+<p>What sets QCode apart from "an agent you can chat with on a phone": the agent doesn't just talk — it <strong>operates the phone itself</strong>, and reaches out from the phone. All three switches live in Settings → Permissions.</p>
+<ul>
+<li><strong>ADB self-debug</strong> — LADB-style wireless ADB: pair once in the system's "wireless debugging" (mDNS auto-discovery) and the agent owns an adb — <code>dumpsys</code> on its own memory and battery, <code>am</code> to launch apps, install/uninstall APKs, read the activity stack. No PC, no root.</li>
+<li><strong>Root control</strong> — a permissions-page switch (default off; toggling restarts the engine): with it on, the agent's commands run through su for elevation, beyond the file-access scope; the guardrails strip the su prefix and still check the inner command, and the catastrophic floor still blocks — <strong>elevation never exempts a check</strong>. On a rooted phone, this is the line between "can look" and "can manage".</li>
+<li><strong>Two-way SSH</strong> — inbound: the engine spawns a built-in sshd on :8022 (Termux OpenSSH 10.6; a permissions-page switch, default off — it is an elevation channel, not something to open without consent), and a PC connects over tailnet/LAN to drive the phone, public-key login, scp/sftp complete; outbound: ssh/scp/sftp clients ship in the package, so the agent SSHes from the phone into a PC, a server, or another phone to do the work.</li>
+</ul>
+<h2>Screenshots</h2>
+<p>P26 size (1440×1300) emulator, captured from v30. The same APK fits square screens, phones, foldables, tablets, landscape, and desktop windows.</p>
+<p><strong>Main screens · light</strong></p>
+<table>
+<thead>
+<tr>
+<th>New task</th>
+<th>Projects</th>
+<th>Settings</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img src="docs/screenshots/p26-newtask.png" alt="new task" width="260"></td>
+<td><img src="docs/screenshots/p26-projects.png" alt="projects" width="260"></td>
+<td><img src="docs/screenshots/p26-settings.png" alt="settings" width="260"></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Market</th>
+<th>Workflows</th>
+<th>Profile</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img src="docs/screenshots/p26-market.png" alt="market" width="260"></td>
+<td><img src="docs/screenshots/p26-workflows.png" alt="workflows" width="260"></td>
+<td><img src="docs/screenshots/p26-account.png" alt="profile" width="260"></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Main screens · dark (Terminal skin)</strong></p>
+<table>
+<thead>
+<tr>
+<th>New task</th>
+<th>Projects</th>
+<th>Settings</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img src="docs/screenshots/p26-newtask-dark.png" alt="new task (dark)" width="260"></td>
+<td><img src="docs/screenshots/p26-projects-dark.png" alt="projects (dark)" width="260"></td>
+<td><img src="docs/screenshots/p26-settings-dark.png" alt="settings (dark)" width="260"></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Market</th>
+<th>Workflows</th>
+<th>Profile</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img src="docs/screenshots/p26-market-dark.png" alt="market (dark)" width="260"></td>
+<td><img src="docs/screenshots/p26-workflows-dark.png" alt="workflows (dark)" width="260"></td>
+<td><img src="docs/screenshots/p26-account-dark.png" alt="profile (dark)" width="260"></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Settings deep pages · control &amp; personalization</strong></p>
+<table>
+<thead>
+<tr>
+<th>Permissions: file scope &amp; Root</th>
+<th>Permissions: SSH &amp; ADB self-debug</th>
+<th>Model providers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img src="docs/screenshots/p26-permissions.png" alt="permissions: file scope and Root" width="260"></td>
+<td><img src="docs/screenshots/p26-permissions-remote.png" alt="permissions: SSH and ADB self-debug" width="260"></td>
+<td><img src="docs/screenshots/p26-model-provider.png" alt="model providers" width="260"></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Appearance themes</th>
+<th>Skills</th>
+<th>Config backup</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img src="docs/screenshots/p26-appearance.png" alt="appearance themes" width="260"></td>
+<td><img src="docs/screenshots/p26-skills.png" alt="skills" width="260"></td>
+<td><img src="docs/screenshots/p26-backup.png" alt="config backup" width="260"></td>
+</tr>
+</tbody>
+</table>
+<p><strong>E-Ink on a real device (AINOTE A2Turbo · Eink theme)</strong></p>
+<table>
+<thead>
+<tr>
+<th>New task</th>
+<th>Permissions: SSH · ADB · heartbeat</th>
+<th>Appearance themes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img src="docs/screenshots/ainote-newtask.png" alt="new task on e-ink" width="200"></td>
+<td><img src="docs/screenshots/ainote-permissions.png" alt="permissions page on e-ink" width="200"></td>
+<td><img src="docs/screenshots/ainote-appearance.png" alt="appearance themes on e-ink" width="200"></td>
+</tr>
+</tbody>
+</table>
+<h2>Quick Start</h2>
+<ol>
+<li>Download the APK from <a href="https://github.com/zealotq/qcode/releases/tag/v31">Release v31</a> and sideload it (arm64, Android 10+; debug-signed — an overlay install with the same key preserves data).</li>
+<li>Settings → Permissions → enable "all files access" → pick the file scope (default: Download only).</li>
+<li>Settings → model providers: any OpenAI-compatible endpoint (local gateway or vendor API); a local model can also be preset via env (<code>ZCODE_QWEN_BASE_URL / API_KEY / MODEL</code> — unset, the preset is skipped).</li>
+<li>Put it to work. Each capability guides you to its permission when first used. The trio's switches all live on the permissions page: SSH server (:8022), ADB self-debug (pairs once in the system's "wireless debugging"), and Root access.</li>
+</ol>
+<h2>What it can do</h2>
+<p><strong>Engine &amp; guardrails</strong></p>
+<ul>
+<li>The Node 24 engine is embedded (libnode 78MB + engine.zip ~2,580 files, sha-versioned directories + an orphan guard); server ready in ~1.2s (readyMs=1155, measured on the N5), NODE_COMPILE_CACHE speeds restarts.</li>
+<li>File access scope: Download-only (default) / whole storage. file-guard (810 lines) is a hard wall inside the agent process (real-path whitelist, realpath resolving symlinks level by level); Bash gets a pre-execution check — out-of-scope paths are rejected with the reason stated.</li>
+<li>The command floor, hardline (760 lines, adapted from DSH-Android): recursive whole-store deletion / block-device writes / formatting / fork bombs / piping decoded content into a shell… <strong>never runs at any level, even with user consent</strong>; with root on, su-wrapped commands are prefix-stripped and still checked.</li>
+<li>Root access (optional): a permissions-page switch, default off (toggling restarts the engine and interrupts running tasks). With it on, the agent's commands can run through su for elevation, and su commands are no longer bound by the file-access scope — but the guardrails strip the su prefix and still check the inner command, and the catastrophic-command floor still blocks: <strong>elevation never exempts a check</strong>. On a device without root, su doesn't exist and the switch is just a harmless no-op.</li>
+<li>The Rust guardrail port: file-guard-rs (3,047-line crate) + hardline-rs (2,836) cross-compiled by NDK 28.2 into <code>libzcode-guard-*.so</code> in the APK; verification chain = content fingerprints + map --check drift gate + 46 suites + a 12-check gate + held-out + mutate + bench (offendingPath 6.4× faster).</li>
+</ul>
+<p><strong>Tools</strong></p>
+<ul>
+<li>Built-in command line: Termux's 40 packages (patched bash/git/rg/curl/openssh/adb/fastboot/htop/jq/tmux/strace/nano/coreutils…) renamed <code>lib*.so</code> into jniLibs, 228 links in <code>files/bin</code>; system toybox as fallback; no BusyBox.</li>
+<li>Building Android apps on the phone: <code>zc init/build/install/run/key/doctor</code> + aapt2/javac(ECJ)/d8/apksigner (build-tools 30MB); the signing key is generated on first launch. Scope: pure Java 8 + XML projects; frontend tooling (vite/vitest/tsc) goes through pnpm with a native-package gate.</li>
+<li>Built-in Python: Chaquopy CPython 3.12 in its own <code>:python</code> process (60s default / 300s cap / killed past 512MB); preinstalled requests/PyYAML/openpyxl/dateutil/black/isort/pyflakes/pycodestyle/mccabe/Pillow.</li>
+<li>MCP tools: git ×9 (push confirms every time; credentials 0600 and guard-protected) / read_document (docx/xlsx/pptx/pdf/rtf/odt/epub + a GBK table; outline first, then paginate) / ov_* ×14 (the OpenViking memory store) / browser ×7 / python_run / mihomo ×9. Idempotent registration + an auto-approval list + a legacy sweep at boot.</li>
+<li>Built-in browser: a system WebView + a loopback bridge. Screenshot/recording are <strong>for the user</strong> (saved to Download/); <code>browser_pdf</code> is for the model (whole page to PDF, paginated by paper).</li>
+<li>mihomo proxy: the Clash Meta kernel v1.19.35 (official release, sha-locked); switch defaults off (on demand); mixed-port 7890 feeds the HTTP-proxy settings and Clash API :9090 feeds the MCP; a generic config template, geo databases ship along.</li>
+</ul>
+<p><strong>Remote &amp; keep-alive</strong></p>
+<ul>
+<li>Two-way SSH: inbound sshd :8022 (engine-spawned, tailnet-reachable, public-key login, scp/sftp complete) + outbound ssh/scp/sftp clients; ADB self-debug (LADB-style wireless, mDNS discovery); the Root elevation switch (see <a href="#the-control-trio">The control trio</a>).</li>
+<li>Heartbeat keep-alive: the <code>:main</code> thread hits https generate_204 every 20s to block the Hans freeze; an EngineService curl loop is the second insurance. Idle stop: keep-alive defaults off + the engine stops after 5 idle minutes (an incoming task brings it back); a PARTIAL_WAKE_LOCK is held during tasks (CPU only, no screen).</li>
+<li>Three-tier idle reclaim: agent processes 30min whole-tree (incl. MCP children) / session pool 5min / plugin process 10min, five envs tunable.</li>
+<li>Config backup: a six-store snapshot → <code>files/backups/</code>; save / restore (stop → write back → start) / delete / <strong>export to Download/QCode/</strong> (MediaStore — survives uninstall) / import (SAF + schemaVersion check).</li>
+</ul>
+<p><strong>Interface</strong></p>
+<ul>
+<li>The dock's six entries (new task / workflows / plugin market / projects / settings / profile); the project page has three tabs (conversation / preview / files) + a Treemapping file tree + project/archive management.</li>
+<li>Six themes: follow system (dark=Terminal, light=OmLight) / Omarchy / Gruvbox / Terminal / OmLight / Eink (the Skin enum holds eight internal values); <strong>28 pixel-style icons</strong> (generated by gen-pixel-icons.py; Terminal/Eink dispatch to pixel icons untinted — a 1.7.1 improvement); Eink animations default off; UI font size 12–20px.</li>
+<li>Code preview: 10 code themes (GitHub/Vitesse/Minimal/high-contrast × light-dark + Catppuccin Latte/Mocha) + code font size + wrap toggle; custom conversation tables; the input field keeps the IME composing region.</li>
+<li>Sessions &amp; input: fork/edit/retry + slash commands + mentions and triggers + drafts + attachment metadata + the input toolbar (thinking-tier progress / context usage).</li>
+<li>Workflows: saved workflows + incremental run merging (scheduled automation was dropped per docs/01 #47 — the engine has no dispatcher; workflows only).</li>
+<li>Settings: 17 sections + ordered-subsequence search; the model-provider page (grouped lists / form validation / plan entitlements / usage cards); management forms for commands, hooks, subagents, and MCP; usage statistics; the permissions section mirrors Tuya-edition DSH.</li>
+<li>Plugins: the market + live iframe panels + a plugin-management process of its own (reclaimed after 10 idle minutes — it alone costs ~200MB).</li>
+<li>Skills &amp; updates: 12 built-in skills (dual-copy sync, no restart); a system notification when tasks finish (lock-screen visible); the profile page ends with an about card (app version, engine kernel, AIMI_Lab work, credits in both languages).</li>
+</ul>
+<h2>Architecture</h2>
+<pre><code>:main (Compose shell) ── statusFile ──:engine (Node 24: main.mjs → 11 modules → server :42626 → agent → 6 MCP children)
+  │  hb-keepalive thread (20s, blocks Hans)      │ fork/exec (libdshnode.so)
+  │  EngineController (backoff/breaker/orphan)   :python (Chaquopy, own process)
+  └  ConfigBackup / Prefs                        tools: lib*.so (nativeLibraryDir) + 228 files/bin links
+</code></pre>
+<ul>
+<li>The engine is embedded in the App's processes: Node 24 as an Android native shared library (DSH-Android prebuilt), started over JNI in the <code>:engine</code> foreground service; the two processes hand off through files only.</li>
+<li>ZCode is not forked: the source is cloned and five patches apply at build time; all Android adaptation lives shell-side (engine/ + android/ + prebuilts/ + tools/).</li>
+<li>Everything executable is a <code>lib*.so</code> in nativeLibraryDir (W^X), linked from <code>files/bin</code>.</li>
+</ul>
+<p>Details: <a href="docs/02-架构设计.md">docs/02-架构设计.md</a>.</p>
+<h2>Terminology</h2>
+<ul>
+<li><strong>Tuya ZCode (涂鸦zcode)</strong> — TANGZHUO12's two Android-ZCode lines (square-screen / portrait); the origin of QCode. See <a href="#lineage--acknowledgments">Lineage &amp; acknowledgments</a>.</li>
+<li><strong>ZCode</strong> — the <a href="https://github.com/zai-org/ZCode">zai-org</a> upstream engine: server, agent, CLI, desktop UI (Apache-2.0). QCode doesn't fork it; the source is cloned and five patches apply at build time.</li>
+<li><strong>DSH-Android</strong> — <a href="https://github.com/jackwener/DSH-Android">jackwener</a>'s "Node in an app process" paradigm (★1,184): the process model the QCode shell follows, plus the hardline base text.</li>
+<li><strong>Termux's 40 packages</strong> — QCode's command-line toolchain: 40 Termux packages renamed <code>lib*.so</code> into jniLibs with 228 links in <code>files/bin</code> — <strong>no Termux app to install</strong>.</li>
+<li><strong>Guardrails</strong> — two layers: file-guard (file-scope hard wall; 810 JS lines / 3,047 Rust lines) and hardline (command floor; 760 JS lines / 2,836 Rust lines).</li>
+<li><strong>QCode</strong> — this project: the control-oriented agent built on the above (the phone handed to the agent to control).</li>
+</ul>
+<h2>Requirements</h2>
+<p>Android 10+, arm64-v8a; the APK is ~178MB (500MB free space recommended); model API access (direct or a local gateway).</p>
+<h2>Current limitations</h2>
+<ul>
+<li><strong>Debug signing</strong>: the Release is a debug build (the formal key lives nowhere — settled in docs/04). Same-key overlays preserve data; re-keying/downgrading means uninstall + reinstall (data loss). Sideload may show "blocked by Play Protect" — verify the SHA-256, then tap "install anyway".</li>
+<li><strong>The guardrails are not a kernel wall</strong>: no Landlock on 5.10 — the hard wall only covers the Node file interface; Bash is a pre-execution check, and a deliberate bypass is not blockable (the floor catches catastrophes, not determined workarounds).</li>
+<li><strong>What keep-alive costs</strong>: a radio wake every 20s; keep-alive on = the engine resident; Hans freeze-busting proven on ColorOS only.</li>
+<li><strong>Cold start</strong>: ~2–4s when the engine comes back from an idle stop.</li>
+<li><strong>On-device build scope</strong>: pure Java 8 + XML projects (Kotlin/Compose/Gradle not supported); <code>.node</code> external native modules can't load (the launcher doesn't expose Node's module interface).</li>
+<li><strong>W^X</strong>: files/bin links point into nativeLibraryDir — overlay installs that delete the old directory break them (fixed twice); new musl-static programs get in-process tests first.</li>
+<li><strong>Python limits</strong>: Chaquopy has no multiprocessing (flake8 doesn't fit — its three underpinnings do); asyncio/numpy/pandas-style native extensions are limited (Pillow ships).</li>
+</ul>
+<h2>Developer</h2>
+<details>
+<summary><b>Build from source</b></summary>
+
+
+<pre><code class="language-bash">source tools/env.sh                # uname-aware macOS/Linux paths
+git clone https://github.com/zai-org/ZCode upstream/ZCode
+cd upstream/ZCode &amp;&amp; git checkout 82a618d43999 &amp;&amp; cd -
+
+tools/dev-cycle.sh                 # patch-bash → esbuild check → build-guard-so (rust .so)
+                                   # → build-engine → rust-gate (46 suites + drift gate + packaging guard)
+                                   # → gradle assembleDebug → install → wait for ready
+tools/dev-cycle.sh --no-engine     # Android-only changes
+tools/rust-gate.sh --fast          # skip the packaging guard
+</code></pre>
+
+
+Toolchain: JDK 21 / Android SDK + **NDK 28.2.13676358** / cargo + `rustup target add aarch64-linux-android30` + the **rust-anything CLI** / Node 24 / Python 3.12 (`ZCODE_BUILD_PYTHON`).
+
+**A clean rebuild takes two invocations**: `gradlew :app:clean` and `:app:assembleDebug` separately — Chaquopy's configuration-time hook writes proguard rules that the clean phase wipes, and R8 fails; run assemble once more. Incremental packaging can also leave orphan holes (probe the gap before believing a size anomaly).
+
+</details>
+
+<details>
+<summary><b>Layout</b></summary>
+
+
+<pre><code class="language-text">engine/        entry, preload, patches/ ×5, rust/ guardrails, skills/
+android/       Compose shell + engine service + heartbeat + settings
+prebuilts/     libnode/libmihomo/esbuild/Termux tools/guard .so + build-tools
+tools/         dev-cycle / rust-gate / build-guard-so / fetch-* / test-* (16 suites)
+docs/          01 decisions / 02 architecture / 03 building / 04 chronicle / 05 plans / 06 toolchain / 07 version log / 08 outline
+素材/          icon source material &amp; generators
+</code></pre>
+
+
+</details>
+
+<details>
+<summary><b>Three iron rules before adding a tool</b></summary>
+
+1. **Programs in the App data directory cannot execute** (exit 126) — anything executable must be packaged as `lib*.so` in the APK (nativeLibraryDir) and linked from `files/bin`; read-only content may live in the data directory.
+2. **The bundled bash must be the patched one** (`tools/patch-bash.py`, verified at package time) — musl-static bash calls `faccessat2` and the App syscall filter kills it on the spot: the real cause of "silent bare-command interruptions"; test any new musl-static program in-process first.
+3. **No BusyBox** — it doesn't run here and takes the whole command session down.
+
+Full tables: [docs/02](docs/02-架构设计.md).
+
+</details>
+
+<details>
+<summary><b>Tests</b></summary>
+
+16 tool suites (`node tools/test-*.mjs|cjs` — guardrails 46 checks + documents 26 + git 14 + openviking 21 + qwen-provider 5 + …) + 395 JVM unit tests (`gradlew :app:testDebugUnitTest`) + the 12-check rust-gate (it blocks packaging).
+
+</details>
+
+<h2>Lineage &amp; acknowledgments</h2>
+<p><strong>QCode is a new project; it originates from Tuya ZCode (涂鸦zcode).</strong> The Android-ZCode ecosystem splits into two schools: remote-control (the phone drives a desktop) and local (the engine goes on-device). The local school's leaders are TANGZHUO12's two Tuya lines — the square-screen <a href="https://github.com/TANGZHUO12/zcode-P26"><code>zcode-P26</code></a> (v1.3→v1.5.7) and the portrait <a href="https://github.com/TANGZHUO12/zcode-android"><code>zcode-android</code></a> (v1.3→1.6.2) — the only ones with "native UI + no root + no developer mode + real toolchains"; toolchains the two lines carried themselves, not via Termux (the portrait line's git 2.56 was self-built). On 2026-12-08 an erhai device carried the square-screen clone into master, and QCode set out from there.</p>
+<p><strong>But QCode heads a different way — a control-oriented agent.</strong> The Tuya lines turned the phone into a development machine; QCode hands the phone to the agent to control: guardrails let it roam, sshd/ADB let it operate itself, browser and mihomo let it browse itself, heartbeat and reclaim keep it alive on domestic ROMs; the toolchain switched to repackaged Termux packages (40 packages, 228 links — no more self-building).</p>
+<ul>
+<li><strong>TANGZHUO12</strong> — the author of the two Tuya ZCode lines: QCode's origin and visual starting point (the doodle-skin generation: LibTV icons, the zcool font, marker highlights); patches 0001/0002/0003 originate there.</li>
+<li><strong>AIMI_Lab</strong> — direction and final decisions, the real-device history (Q25/P26/N5/AINOTE/Thor), distribution, and the 56 decisions in docs/01.</li>
+<li><strong>zai-org/ZCode</strong> (Apache-2.0) — the upstream engine: server, agent, CLI, desktop UI; the Chinese language packs and lucide icons.</li>
+<li><strong>jackwener/DSH-Android</strong> (MIT, ★1,184) — the process paradigm (android-env / EngineInstaller / boot-journal) + hardline's source text + prebuilt Node/bash.</li>
+<li><strong>MetaCubeX/mihomo</strong> (GPL-3.0) — the Clash Meta kernel (official release v1.19.35, unmodified).</li>
+<li><strong>Chaquopy</strong> (MIT) — CPython 3.12 on Android.</li>
+<li><strong>The Termux community</strong> — 40 prebuilt command-line packages.</li>
+<li><strong>Alpine</strong> — the bash-static source (GPL-3.0-or-later).</li>
+<li><strong>The Android SDK ecosystem</strong> — aapt2 and its abseil/protobuf/fmt/libpng/expat/libc++ chain; ECJ/d8/apksigner.</li>
+<li><strong>ZCOOL QingKe HuangYou</strong> (OFL 1.1) + <strong>LibTV/Seedream 5.5</strong> (the doodle icon originals).</li>
+<li><strong>rust-anything</strong> — the record-replay / gate / bench / mutate pipeline behind the Rust port.</li>
+</ul>
+<p><strong>Corresponding source for GPL-3.0</strong>: bash = Alpine aports source + <code>tools/patch-bash.py</code> (a 4-byte patch, both fingerprints recorded + test-bash-patch verified); mihomo = the MetaCubeX official release, unmodified (version + sha lock point at the source). Full list: <a href="docs/licenses/第三方程序.md">docs/licenses/第三方程序.md</a>.</p>
+<h2>Version history</h2>
+<ul>
+<li><strong>1.2 → 1.5.2</strong>: the dock UI redo + stock themes, one APK many form factors, bare-command fixes, on-device APK building, built-in Python/pnpm/git/read_document, the command floor, the frontend toolchain — <a href="docs/07-版本志.md">docs/07</a>.</li>
+<li><strong>1.6</strong> (12-09~12): named QCode + full rebranding, 28 pixel icons, Eink animations, ADB multi-device, modularization + safe mode, ssh-bridge.</li>
+<li><strong>1.7.0</strong> (12-12~14): the LuxiInfer NPU era (a seven-layer fix chain) → reverted to the mihomo-integrated build (v24).</li>
+<li><strong>1.7.1 / v30</strong> (12-15): the Rust guardrail port + NDK cross-compilation, freeze-busting heartbeat (N5 closed loop), config backup, terminal-style pixel icons, copy normalization, and the speed/power/memory final review. Full: <a href="docs/04-进度日志.md">docs/04</a>.</li>
+<li><strong>1.7.2 / v31</strong> (12-17): the emulator translation-layer env fallback (engine-env.json), the shell-side skip-login flag, and the full README rewrite (control trio, terminology, 23 captured screenshots, local badges).</li>
+<li><strong>1.7.3 / v32</strong> (12-17, final): the settings update-check card is gone (no more accidental upgrades); the profile page gains an about card (app version, engine kernel, AIMI_Lab work, credits in both languages).</li>
+</ul>
+<h2>Disclaimer</h2>
+<p>QCode is a community project built on the <a href="https://github.com/zai-org/ZCode">ZCode</a> engine (Apache-2.0) and the process paradigm of <a href="https://github.com/jackwener/DSH-Android">DSH-Android</a>, originating from TANGZHUO12's square-screen Tuya ZCode line. It is not affiliated with, nor endorsed by, those projects or their trademark holders. "QCode", "Tuya ZCode", "涂鸦zcode", "ZCode", "DSH" and related marks belong to their respective owners.</p>
+<h2>License</h2>
+<p><a href="LICENSE">MIT</a> (© 2026 zealotq). The bundled third-party components (Node.js, ZCode, mihomo, Chaquopy, Termux packages, bash, the aapt2 toolchain, …) follow their own licenses; full list: <a href="docs/licenses/第三方程序.md">docs/licenses/第三方程序.md</a>.</p>
+<h2>Documentation</h2>
+<p><a href="docs/01-决策与对齐.md">01 decisions</a> (56 recorded) · <a href="docs/02-架构设计.md">02 architecture</a> · <a href="docs/03-构建与安装.md">03 building</a> · <a href="docs/04-进度日志.md">04 chronicle</a> (2,100 lines) · <a href="docs/05-下一步工作计划.md">05 plans</a> · <a href="docs/06-工具链.md">06 toolchain</a> · <a href="docs/07-版本志.md">07 version log</a> · <a href="docs/08-GITHUB-说明大纲.md">08 outline</a> · docs/协议·design·research · <a href="tools/desktop-skin/">tools/desktop-skin</a> (desktop skin injection)</p>
+</main>
+</body>
+</html>
