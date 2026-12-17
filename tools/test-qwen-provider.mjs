@@ -1,10 +1,15 @@
-// qwen-provider.mjs 的离线测试：临时目录模拟 home，验证预置逻辑的三种情况。
+// qwen-provider.mjs 的离线测试：临时目录模拟 home，验证预置逻辑的五种情况。
 //   node tools/test-qwen-provider.mjs
-import { mkdtempSync, readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
+// v30 开源清理：预置改成 env 门控（ZCODE_QWEN_BASE_URL 设了才预置）——情况 1-4 带着 env 跑
+//（预置路径，断言用测试值不用真 key），情况 5 验没 env 时跳过不写文件。
+import { mkdtempSync, readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import assert from "node:assert";
 import { ensureQwenProvider } from "../engine/qwen-provider.mjs";
+
+process.env.ZCODE_QWEN_BASE_URL = "http://1.2.3.4:8090/v1";
+process.env.ZCODE_QWEN_API_KEY = "sk-test-key";
 
 const root = mkdtempSync(join(tmpdir(), "qwen-provider-test-"));
 let passed = 0;
@@ -26,8 +31,8 @@ try {
     const rules = data.config.providerConfigRules.providerRules;
     assert.equal(rules.length, 1);
     assert.equal(rules[0].providerId, "qwen-local");
-    assert.equal(rules[0].config.api.baseUrl, "http://100.66.84.6:8090/v1");
-    assert.equal(rules[0].config.access.apiKey, "sk-litellm-cbb493f1e7a55b9960722fddf9901ffa");
+    assert.equal(rules[0].config.api.baseUrl, "http://1.2.3.4:8090/v1");
+    assert.equal(rules[0].config.access.apiKey, "sk-test-key");
     assert.deepEqual(rules[0].config.personalModelIds, ["qwen4-v100"]);
     const modelRules = data.config.modelConfigRules.providerModelRules;
     assert.equal(modelRules.length, 1);
@@ -48,13 +53,13 @@ try {
   // 模拟用户改过 baseUrl。
   const file2 = join(home2, ".zcode", "v2", "provider_config.json");
   const data2 = JSON.parse(readFileSync(file2, "utf8"));
-  data2.config.providerConfigRules.providerRules[0].config.api.baseUrl = "http://100.66.84.6:9999/v1";
+  data2.config.providerConfigRules.providerRules[0].config.api.baseUrl = "http://1.2.3.4:9999/v1";
   writeFileSync(file2, JSON.stringify(data2, null, 2));
   const r2 = ensureQwenProvider({ home: home2 });
   ok("已有 qwen-local → 不覆盖", () => {
     assert.equal(r2.changed, false);
     const after = JSON.parse(readFileSync(file2, "utf8"));
-    assert.equal(after.config.providerConfigRules.providerRules[0].config.api.baseUrl, "http://100.66.84.6:9999/v1");
+    assert.equal(after.config.providerConfigRules.providerRules[0].config.api.baseUrl, "http://1.2.3.4:9999/v1");
     assert.equal(after.config.providerConfigRules.providerRules.length, 1);
   });
 
@@ -111,7 +116,19 @@ try {
     assert.equal(after.config.providerConfigRules.providerRules[0].providerId, "qwen-local");
   });
 
-  console.log(`\n${passed}/4 通过`);
+  // 情况 5：ZCODE_QWEN_BASE_URL 没设 → 跳过预置（不写文件，开源用户设置页自加 provider）。
+  delete process.env.ZCODE_QWEN_BASE_URL;
+  delete process.env.ZCODE_QWEN_API_KEY;
+  const home5 = join(root, "h5");
+  mkdirSync(join(home5, ".zcode", "v2"), { recursive: true });
+  const r5 = ensureQwenProvider({ home: home5 });
+  ok("没 env → 跳过预置不写文件", () => {
+    assert.equal(r5.changed, false);
+    assert.equal(r5.reason, "no env");
+    assert.equal(existsSync(join(home5, ".zcode", "v2", "provider_config.json")), false);
+  });
+
+  console.log(`\n${passed}/5 通过`);
 } finally {
   rmSync(root, { recursive: true, force: true });
 }
