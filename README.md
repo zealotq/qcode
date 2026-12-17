@@ -37,13 +37,39 @@ QCode 与「手机上能聊天的 agent」最大的分别：智能体不只对�
 
 ## 界面一览
 
-P26 尺寸（1440×1440）模拟器，浅色。同一个 APK 适配方屏/手机/折叠/平板/横屏/桌面窗口。
+P26 尺寸（1440×1300）模拟器，v30 实捕。同一个 APK 适配方屏/手机/折叠/平板/横屏/桌面窗口。
+
+**主界面 · 浅色**
 
 | 新建任务 | 项目列表 | 设置 |
 |---|---|---|
 | <img src="docs/screenshots/p26-newtask.png" alt="新建任务" width="260"> | <img src="docs/screenshots/p26-projects.png" alt="项目列表" width="260"> | <img src="docs/screenshots/p26-settings.png" alt="设置" width="260"> |
-| **插件市场** | **工作流** | **个人中心** |
+
+| 插件市场 | 工作流 | 个人中心 |
+|---|---|---|
 | <img src="docs/screenshots/p26-market.png" alt="插件市场" width="260"> | <img src="docs/screenshots/p26-workflows.png" alt="工作流" width="260"> | <img src="docs/screenshots/p26-account.png" alt="个人中心" width="260"> |
+
+**主界面 · 深色（终端风）**
+
+| 新建任务 | 项目列表 | 设置 |
+|---|---|---|
+| <img src="docs/screenshots/p26-newtask-dark.png" alt="新建任务（深色）" width="260"> | <img src="docs/screenshots/p26-projects-dark.png" alt="项目列表（深色）" width="260"> | <img src="docs/screenshots/p26-settings-dark.png" alt="设置（深色）" width="260"> |
+
+| 插件市场 | 工作流 | 个人中心 |
+|---|---|---|
+| <img src="docs/screenshots/p26-market-dark.png" alt="插件市场（深色）" width="260"> | <img src="docs/screenshots/p26-workflows-dark.png" alt="工作流（深色）" width="260"> | <img src="docs/screenshots/p26-account-dark.png" alt="个人中心（深色）" width="260"> |
+
+**设置深页 · 控制系与个性化**
+
+| 权限：文件范围与 Root | 权限：SSH 与 ADB 自调试 | 模型供应商 |
+|---|---|---|
+| <img src="docs/screenshots/p26-permissions.png" alt="权限：文件范围与 Root" width="260"> | <img src="docs/screenshots/p26-permissions-remote.png" alt="权限：SSH 与 ADB 自调试" width="260"> | <img src="docs/screenshots/p26-model-provider.png" alt="模型供应商" width="260"> |
+
+| 外观主题 | 技能 | 配置备份 |
+|---|---|---|
+| <img src="docs/screenshots/p26-appearance.png" alt="外观主题" width="260"> | <img src="docs/screenshots/p26-skills.png" alt="技能" width="260"> | <img src="docs/screenshots/p26-backup.png" alt="配置备份" width="260"> |
+
+**形态对照**
 
 | Q25 尺寸（720×720，基准档） | P26 尺寸（放大一成档） |
 |---|---|

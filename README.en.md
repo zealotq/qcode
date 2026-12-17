@@ -37,13 +37,39 @@ What sets QCode apart from "an agent you can chat with on a phone": the agent do
 
 ## Screenshots
 
-P26 size (1440×1440) emulator, light. The same APK fits square screens, phones, foldables, tablets, landscape, and desktop windows.
+P26 size (1440×1300) emulator, captured from v30. The same APK fits square screens, phones, foldables, tablets, landscape, and desktop windows.
+
+**Main screens · light**
 
 | New task | Projects | Settings |
 |---|---|---|
 | <img src="docs/screenshots/p26-newtask.png" alt="new task" width="260"> | <img src="docs/screenshots/p26-projects.png" alt="projects" width="260"> | <img src="docs/screenshots/p26-settings.png" alt="settings" width="260"> |
-| **Market** | **Workflows** | **Profile** |
+
+| Market | Workflows | Profile |
+|---|---|---|
 | <img src="docs/screenshots/p26-market.png" alt="market" width="260"> | <img src="docs/screenshots/p26-workflows.png" alt="workflows" width="260"> | <img src="docs/screenshots/p26-account.png" alt="profile" width="260"> |
+
+**Main screens · dark (Terminal skin)**
+
+| New task | Projects | Settings |
+|---|---|---|
+| <img src="docs/screenshots/p26-newtask-dark.png" alt="new task (dark)" width="260"> | <img src="docs/screenshots/p26-projects-dark.png" alt="projects (dark)" width="260"> | <img src="docs/screenshots/p26-settings-dark.png" alt="settings (dark)" width="260"> |
+
+| Market | Workflows | Profile |
+|---|---|---|
+| <img src="docs/screenshots/p26-market-dark.png" alt="market (dark)" width="260"> | <img src="docs/screenshots/p26-workflows-dark.png" alt="workflows (dark)" width="260"> | <img src="docs/screenshots/p26-account-dark.png" alt="profile (dark)" width="260"> |
+
+**Settings deep pages · control & personalization**
+
+| Permissions: file scope & Root | Permissions: SSH & ADB self-debug | Model providers |
+|---|---|---|
+| <img src="docs/screenshots/p26-permissions.png" alt="permissions: file scope and Root" width="260"> | <img src="docs/screenshots/p26-permissions-remote.png" alt="permissions: SSH and ADB self-debug" width="260"> | <img src="docs/screenshots/p26-model-provider.png" alt="model providers" width="260"> |
+
+| Appearance themes | Skills | Config backup |
+|---|---|---|
+| <img src="docs/screenshots/p26-appearance.png" alt="appearance themes" width="260"> | <img src="docs/screenshots/p26-skills.png" alt="skills" width="260"> | <img src="docs/screenshots/p26-backup.png" alt="config backup" width="260"> |
+
+**Form factors**
 
 | Q25 size (720×720, base tier) | P26 size (the 1.1× tier) |
 |---|---|
