@@ -88,6 +88,11 @@ class UiPrefs(context: Context) {
     private val _animationsEnabled = MutableStateFlow(prefs.getBoolean(KEY_ANIMATIONS_ENABLED, _theme.value != ThemeMode.Eink))
     val animationsEnabled: StateFlow<Boolean> = _animationsEnabled.asStateFlow()
 
+    /** 「暂时跳过」欢迎页的标志（2026-12-17，AINOTE 实机）：引擎的 settings 服务会丢掉不认识的键，
+     *  跳过标志放不进 setting.json——存壳侧，启动门（MainActivity）读它。 */
+    private val _welcomeSkipped = MutableStateFlow(prefs.getBoolean(KEY_WELCOME_SKIPPED, false))
+    val welcomeSkipped: StateFlow<Boolean> = _welcomeSkipped.asStateFlow()
+
     fun setTheme(mode: ThemeMode) {
         _theme.value = mode
         prefs.edit().putString(KEY_THEME, mode.key).apply()
@@ -112,6 +117,8 @@ class UiPrefs(context: Context) {
 
     fun setAnimationsEnabled(enabled: Boolean) = update(KEY_ANIMATIONS_ENABLED, enabled, _animationsEnabled)
 
+    fun setWelcomeSkipped(enabled: Boolean) = update(KEY_WELCOME_SKIPPED, enabled, _welcomeSkipped)
+
     /** 配置备份恢复后重读（ConfigBackup.restore 写了 SharedPreferences 之后调）：内存 flow 全部刷新，界面立刻跟着变。 */
     fun reload() {
         _theme.value = ThemeMode.fromKey(prefs.getString(KEY_THEME, null))
@@ -124,6 +131,7 @@ class UiPrefs(context: Context) {
         _notificationSound.value = prefs.getBoolean(KEY_NOTIFICATION_SOUND, true)
         _enterSendsMessage.value = prefs.getBoolean(KEY_ENTER_SENDS_MESSAGE, false)
         _animationsEnabled.value = prefs.getBoolean(KEY_ANIMATIONS_ENABLED, _theme.value != ThemeMode.Eink)
+        _welcomeSkipped.value = prefs.getBoolean(KEY_WELCOME_SKIPPED, false)
     }
 
     /** 先改内存里的值（界面立刻跟着变），再落到本地。界面主题存的是它的键名，所以单独写。 */
@@ -157,6 +165,7 @@ class UiPrefs(context: Context) {
         private const val KEY_NOTIFICATION_SOUND = "zcode-notification-sound-enabled"
         private const val KEY_ENTER_SENDS_MESSAGE = "zcode-enter-sends-message"
         private const val KEY_ANIMATIONS_ENABLED = "zcode-animations-enabled"
+        private const val KEY_WELCOME_SKIPPED = "zcode-welcome-skipped"
 
         // 两项的默认值是用户 2026-12-04 在 P26 上试过定的：12 和 12（上游是 14 和 12）。默认的界面字号下整套文字缩到 6/7。
         const val DEFAULT_UI_FONT_SIZE_PX = 12

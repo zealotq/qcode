@@ -181,8 +181,11 @@ private fun ZCodeApp(model: AppModel) {
     val accountSettings by model.account.settings.collectAsStateWithLifecycle()
     val modelView by model.store.modelView.collectAsStateWithLifecycle()
     val loginPageOpen by model.loginPageOpen.collectAsStateWithLifecycle()
+    val welcomeSkipped by model.uiPrefs.welcomeSkipped.collectAsStateWithLifecycle()
     // 启动时要不要显示登录页（上游 useProviderAvailabilityLoginEntryGuard）：等登录态、设置和模型目录都读到了再判断。
-    val startupWelcome = accountSettings != null && modelView != null && model.account.shouldShowWelcomeAtStartup(model.store.hasUsableModel)
+    // welcomeSkipped：用户点过「暂时跳过」就让位——上游桌面靠内置 provider 让 hasUsableProvider 为真，
+    // 安卓全新安装 modelView 是空的，没有这个标志 skip 关不上门（2026-12-17 AINOTE 实机）。
+    val startupWelcome = accountSettings != null && modelView != null && !welcomeSkipped && model.account.shouldShowWelcomeAtStartup(model.store.hasUsableModel)
     val needReauthentication = account is AccountState.ReauthRequired
     val showWelcome = accountRestored && (loginPageOpen || startupWelcome || needReauthentication)
     // 用户自己点开的登录页可以用返回键关掉；启动时必须登录的那种关不了。

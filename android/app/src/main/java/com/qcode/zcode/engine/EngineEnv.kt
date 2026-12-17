@@ -165,8 +165,21 @@ object EngineEnv {
         vars["NODE_OPTIONS"] = options.joinToString(" ")
 
         vars.forEach { (k, v) -> Os.setenv(k, v, true) }
+        // x86_64 模拟器 + ARM translation 兜底（2026-12-17）：app 进程从 zygote 起就是翻译态，
+        // Os.setenv 写的是宿主侧 environ，而进程内嵌的 node::Start（DSH nativeStart，不带 envp）
+        // 读的是翻译层 guest environ 的进程启动快照（zygote 时代）→ process.env 全空、main.mjs
+        // 报 missing environment exit(2)。同一套 vars 再写一份 engineDir/engine-env.json，
+        // android-env.cjs 预载时合并回去。arm64 实机与子进程（execve 传 envp）文件与 environ
+        // 一致，合并幂等无副作用。
+        runCatching {
+            val body = vars.entries.joinToString(",\n") { (k, v) -> "  ${jsonString(k)}: ${jsonString(v)}" }
+            File(engineDir, "engine-env.json").writeText("{\n$body\n}\n")
+        }.onFailure { Log.w(TAG, "cannot write engine-env.json", it) }
         return proxyApplied
     }
+
+    /** 最小 JSON 字符串转义（vars 的值全是字符串）。 */
+    private fun jsonString(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
     /** Android 为当前网络设置的代理（Wi-Fi 代理、全局代理、VPN 的代理模式）；PAC 没法处理，当作没有。 */
     private fun systemProxy(context: Context): Pair<String, Int>? = runCatching {

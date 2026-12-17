@@ -24,6 +24,25 @@ const env = process.env
 // Worker 会再跑一遍这个预载（它们也需要 tmpdir 修正）；只在主线程打日志。
 const note = message => { if (isMainThread) process.stderr.write(`android-env: ${message}\n`) }
 
+// 0. 文件式 env 兜底（x86_64 模拟器 + ARM translation，2026-12-17）：app 进程从 zygote 起就是
+// 翻译态，Os.setenv 写宿主侧 environ，进程内嵌的 node::Start 读翻译层 guest 快照 → process.env
+// 全空。App 把同一套 vars 写在 engineDir/engine-env.json，这里合并回去。无条件覆盖：guest 的
+// PATH 是 zygote 时代的系统路径，files/bin 那份必须赢。arm64 实机与子进程（execve 传 envp）
+// 文件与 environ 一致，合并幂等。
+try {
+  const file = require('node:path').join(__dirname, 'engine-env.json')
+  if (fs.existsSync(file)) {
+    const vars = JSON.parse(fs.readFileSync(file, 'utf8'))
+    let merged = 0
+    for (const k of Object.keys(vars)) {
+      if (env[k] !== vars[k]) { env[k] = vars[k]; merged++ }
+    }
+    if (merged > 0) note(`merged ${merged} vars from engine-env.json`)
+  }
+} catch (error) {
+  note(`engine-env.json merge failed: ${error && error.message}`)
+}
+
 // Node 已经尊重环境变量时什么都不做（除非测试里强制打开）。
 const wantTmp = env.TMPDIR || ''
 const gated = env.ZCODE_ANDROID_ENV_FORCE === '1' ||

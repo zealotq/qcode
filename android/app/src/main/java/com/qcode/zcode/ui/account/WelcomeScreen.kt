@@ -261,7 +261,9 @@ private fun ApiKeyForm(model: AppModel, onCancel: () -> Unit, onSkipped: () -> U
                     busy = true
                     account.skipApiKey(choice) { result ->
                         busy = false
-                        result.onSuccess { onSkipped() }.onFailure { error = Zh.LOGIN_API_KEY_SKIP_ERROR.replace("{error}", it.message.orEmpty()) }
+                        // 壳侧标志先落（引擎 settings 丢未知键，放不进 setting.json），再关登录页。
+                        result.onSuccess { model.uiPrefs.setWelcomeSkipped(true); onSkipped() }
+                            .onFailure { error = Zh.LOGIN_API_KEY_SKIP_ERROR.replace("{error}", it.message.orEmpty()) }
                     }
                 }
                 .padding(vertical = 6.dp),

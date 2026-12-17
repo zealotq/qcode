@@ -151,6 +151,11 @@ class AccountStore(
     /**
      * 启动时要不要显示登录页（上游 useProviderAvailabilityLoginEntryGuard）：
      * 还没有服务商区域，或者没登录又没有可用的模型。
+     *
+     * 「暂时跳过」的标志在壳侧查（UiPrefs.welcomeSkipped，MainActivity 的门）：上游桌面靠
+     * 内置 provider 让 hasUsableProvider 为真，skip 才关得上门；安卓全新安装 modelView 是
+     * 空的，第二子句恒真。标志也放不进 setting.json——引擎的 settings 服务丢不认识的键
+     * （2026-12-17 AINOTE 实机：skip 写进了 providerFamilyDomain，welcomeSkippedAt 被丢）。
      */
     fun shouldShowWelcomeAtStartup(hasUsableModel: Boolean): Boolean =
         providerFamilyDomain == null || (!signedIn && !hasUsableModel)

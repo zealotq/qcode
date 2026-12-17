@@ -51,3 +51,6 @@ engine/rust/*/*.node
 
 # 分支存档（qcode-lite 拆分前的旧分支快照，264M，不进仓库）
 /.branch-archive/
+
+# README 本地 HTML 预览（mkhtml.py 生成，GitHub 原生渲染 .md）
+README.html
