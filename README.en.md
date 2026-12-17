@@ -123,7 +123,7 @@ P26 size (1440×1300) emulator, captured from v30. The same APK fits square scre
 - Workflows: saved workflows + incremental run merging (scheduled automation was dropped per docs/01 #47 — the engine has no dispatcher; workflows only).
 - Settings: 17 sections + ordered-subsequence search; the model-provider page (grouped lists / form validation / plan entitlements / usage cards); management forms for commands, hooks, subagents, and MCP; usage statistics; the permissions section mirrors Tuya-edition DSH.
 - Plugins: the market + live iframe panels + a plugin-management process of its own (reclaimed after 10 idle minutes — it alone costs ~200MB).
-- Skills & updates: 12 built-in skills (dual-copy sync, no restart); check-for-updates (a COS manifest compared by internal version → sha256 while streaming → the system installer, overlay-preserving); a system notification when tasks finish (lock-screen visible).
+- Skills & updates: 12 built-in skills (dual-copy sync, no restart); a system notification when tasks finish (lock-screen visible); the profile page ends with an about card (app version, engine kernel, AIMI_Lab work, credits in both languages).
 
 ## Architecture
 
@@ -244,7 +244,8 @@ Full tables: [docs/02](docs/02-架构设计.md).
 - **1.6** (12-09~12): named QCode + full rebranding, 28 pixel icons, Eink animations, ADB multi-device, modularization + safe mode, ssh-bridge.
 - **1.7.0** (12-12~14): the LuxiInfer NPU era (a seven-layer fix chain) → reverted to the mihomo-integrated build (v24).
 - **1.7.1 / v30** (12-15): the Rust guardrail port + NDK cross-compilation, freeze-busting heartbeat (N5 closed loop), config backup, terminal-style pixel icons, copy normalization, and the speed/power/memory final review. Full: [docs/04](docs/04-进度日志.md).
-- **1.7.2 / v31** (12-17, final): the emulator translation-layer env fallback (engine-env.json), the shell-side skip-login flag, and the full README rewrite (control trio, terminology, 23 captured screenshots, local badges).
+- **1.7.2 / v31** (12-17): the emulator translation-layer env fallback (engine-env.json), the shell-side skip-login flag, and the full README rewrite (control trio, terminology, 23 captured screenshots, local badges).
+- **1.7.3 / v32** (12-17, final): the settings update-check card is gone (no more accidental upgrades); the profile page gains an about card (app version, engine kernel, AIMI_Lab work, credits in both languages).
 
 ## Disclaimer
 

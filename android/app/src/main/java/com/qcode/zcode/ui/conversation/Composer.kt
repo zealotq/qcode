@@ -352,7 +352,9 @@ fun Composer(model: AppModel, modifier: Modifier = Modifier, onOpenWhiteboard: (
 
                 AppStore.SubmitResult.NeedsQueueChoice -> queueChoice = session?.model?.value?.queuedItems?.mapNotNull { it.str("queueItemId") }.orEmpty()
 
-                is AppStore.SubmitResult.Blocked -> Unit
+                // Blocked 的 notice 原来直接丢掉（上游走 ack 有反馈）：送进 store.notices，
+                // MainActivity 的 snackbar 显示——没模型、会话没就绪、被拒/失败都不再静默。
+                is AppStore.SubmitResult.Blocked -> result.notice?.let { store.notify(it) }
             }
         }
     }

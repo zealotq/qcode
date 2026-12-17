@@ -23,7 +23,7 @@ android {
         // 设置 → 常规的最底下显示的就是它（GeneralSection.kt 从这里读，别在别处再写一份）。
         // 1.7.1（2026-12-15）：护栏 Rust 化（rust-anything A1+A2：hardline-rs/file-guard-rs enable 块 + jniLibs W^X）+ 心跳保活（:main 线程 https generate_204 每 20s，OPlus Hans 冻解对策）+ LuxiInfer 移除。
         // 1.7.0（2026-12-10）：引擎追官方 v4.2.0（1A）+ 壳层 P0 对齐方屏 v1.5.7 锁屏断档恢复/会话闸门（1B-B）。
-        versionName = "1.7.2"
+        versionName = "1.7.3"
         ndk { abiFilters += "arm64-v8a" }
     }
 

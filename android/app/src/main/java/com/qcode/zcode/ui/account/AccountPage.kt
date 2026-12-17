@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -35,6 +36,7 @@ import com.qcode.zcode.data.AccountState
 import com.qcode.zcode.data.ThemeMode
 import com.qcode.zcode.data.str
 import com.qcode.zcode.data.sub
+import com.qcode.zcode.engine.EngineState
 import com.qcode.zcode.ui.AppModel
 import com.qcode.zcode.ui.Texts
 import com.qcode.zcode.ui.Zh
@@ -45,6 +47,7 @@ import com.qcode.zcode.ui.icons.ZIcons
 import com.qcode.zcode.ui.settings.SettingsCard
 import com.qcode.zcode.ui.settings.SettingsRow
 import com.qcode.zcode.ui.settings.SettingsSegmentedTabs
+import com.qcode.zcode.ui.settings.appVersionName
 import androidx.compose.ui.text.font.FontFamily
 import com.qcode.zcode.ui.theme.SketchTheme
 import com.qcode.zcode.ui.theme.ZCodeTheme
@@ -170,6 +173,21 @@ fun AccountPage(model: AppModel) {
                 }
             }
         }
+
+        // 关于 QCode（2026-12-17，用户要求）：软件版本、引擎内核、AIMI_Lab 作品、中英致谢。
+        // 设置→常规里的检查更新卡片同时撤掉（免得误升级），版本信息挪到这里。
+        SettingsCard {
+            val context = LocalContext.current
+            val engineState by model.engine.state.collectAsStateWithLifecycle()
+            val engineVersion = (engineState as? EngineState.Ready)?.version?.trim().orEmpty()
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                AboutRow(Texts.ABOUT_APP_VERSION, appVersionName(context))
+                AboutRow(Texts.ABOUT_ENGINE, if (engineVersion.isNotEmpty()) "Node 24 · $engineVersion" else Texts.ABOUT_ENGINE_PENDING)
+                AboutRow(Texts.ABOUT_LAB, Texts.ABOUT_LAB_DESC)
+                AboutRow(Texts.ABOUT_CREDITS, Texts.ABOUT_CREDITS_CN)
+                AboutRow(Texts.ABOUT_CREDITS_EN, Texts.ABOUT_CREDITS_EN_TEXT)
+            }
+        }
     }
     if (confirmLogout) {
         val running = activity.values.count { it.str("phase") in setOf("prewarming", "running") }
@@ -188,6 +206,15 @@ fun AccountPage(model: AppModel) {
                 })
             }
         }
+    }
+}
+
+/** 关于卡里的一行：标题 + 说明（ProxyRow 头部同款）。 */
+@Composable
+private fun AboutRow(title: String, description: String) {
+    Column {
+        Text(title, style = ZCodeType.uiBaseMedium, color = MaterialTheme.colorScheme.onSurface)
+        Text(description, style = ZCodeType.uiBase.copy(lineHeight = 24.sp), color = ZCodeTheme.colors.foregroundSubtle, modifier = Modifier.padding(top = 4.dp))
     }
 }
 

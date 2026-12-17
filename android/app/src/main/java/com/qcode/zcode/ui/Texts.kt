@@ -37,6 +37,17 @@ object Texts {
     const val UPDATE_FAILED = "检查更新失败"
     const val UPDATE_OPEN_PERMISSION = "去打开"
     const val UPDATE_NEED_PERMISSION = "安装更新需要先打开「设置 → 权限 → 开发」里的「安装自己编出来的 App」。"
+    // 关于 QCode（2026-12-17 用户要求）：个人中心最底下——软件版本、引擎内核、AIMI_Lab 作品、中英致谢。
+    // 设置→常规里的检查更新卡片同时撤掉（免得误升级），版本信息挪到这里。
+    const val ABOUT_APP_VERSION = "软件版本"
+    const val ABOUT_ENGINE = "引擎内核"
+    const val ABOUT_ENGINE_PENDING = "引擎未就绪"
+    const val ABOUT_LAB = "AIMI_Lab 作品"
+    const val ABOUT_LAB_DESC = "在手机上本地运行的智能体引擎——不 root、不用电脑、不套 WebView，智能体自己操作手机、编安卓 App、干活。"
+    const val ABOUT_CREDITS = "致谢"
+    const val ABOUT_CREDITS_CN = "涂鸦zcode（TANGZHUO12）——来源与视觉原点。完整名单见 README 的系谱与致谢。"
+    const val ABOUT_CREDITS_EN = "Credits (EN)"
+    const val ABOUT_CREDITS_EN_TEXT = "Tuya ZCode (TANGZHUO12) — origin and visual starting point. Full list: the README's lineage & acknowledgments."
     // 工作流详情里的脚本（安卓版自己的：Mac 版是一个限高的只读代码块，这里长的先只显示前面几十行）。
     const val SHOW_ALL_LINES = "展开全部"
     const val SHOW_FEWER_LINES = "只显示前面几行"
