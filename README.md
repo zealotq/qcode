@@ -5,12 +5,12 @@
 在手机上本地运行的智能体引擎。服务端、智能体跑在 App 自己的进程里（Node 24），界面是原生安卓程序（Kotlin / Compose）。
 不用 root，不用电脑，不套 WebView——模型直连厂商 API，命令行工具链随包自带，智能体自己操作手机、编安卓 App、干活。
 
-![Version](https://img.shields.io/badge/version-1.7.1%20(v30)-4D6BFE?style=flat-square)
-![Android](https://img.shields.io/badge/Android-10%2B-34A853?style=flat-square)
-![ABI](https://img.shields.io/badge/ABI-arm64--v8a-555?style=flat-square)
-![Engine](https://img.shields.io/badge/engine-Node%2024%20·%20Rust%20guardrails-4D6BFE?style=flat-square)
-![Root](https://img.shields.io/badge/root-不需要-34A853?style=flat-square)
-![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)
+![Version](docs/badges/version.png)
+![Android](docs/badges/android.png)
+![ABI](docs/badges/abi.png)
+![Engine](docs/badges/engine.png)
+![Root](docs/badges/root.png)
+![License](docs/badges/license.png)
 
 **[下载 APK](https://github.com/zealotq/qcode/releases/tag/v30)** · **[快速开始](#快速开始)** · **[功能](#能做什么)** · **[架构](#架构)** · **[从源码构建](#开发者)** · **[English](README.en.md)**
 

@@ -5,12 +5,12 @@
 An agent engine that runs locally on your phone. The server and the agent run inside the App's own processes (Node 24); the UI is a native Android app (Kotlin / Compose).
 No root needed, no PC, no WebView — models connect directly to vendor APIs, the command-line toolchain ships inside the APK, and the agent operates the phone, builds Android apps, and does the work itself.
 
-![Version](https://img.shields.io/badge/version-1.7.1%20(v30)-4D6BFE?style=flat-square)
-![Android](https://img.shields.io/badge/Android-10%2B-34A853?style=flat-square)
-![ABI](https://img.shields.io/badge/ABI-arm64--v8a-555?style=flat-square)
-![Engine](https://img.shields.io/badge/engine-Node%2024%20·%20Rust%20guardrails-4D6BFE?style=flat-square)
-![Root](https://img.shields.io/badge/root-not%20needed-34A853?style=flat-square)
-![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)
+![Version](docs/badges/version.png)
+![Android](docs/badges/android.png)
+![ABI](docs/badges/abi.png)
+![Engine](docs/badges/engine.png)
+![Root](docs/badges/root.png)
+![License](docs/badges/license.png)
 
 **[Download APK](https://github.com/zealotq/qcode/releases/tag/v30)** · **[Quick Start](#quick-start)** · **[Features](#what-it-can-do)** · **[Architecture](#architecture)** · **[Build from Source](#developer)** · **[简体中文](README.md)**
 
