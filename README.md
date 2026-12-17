@@ -3,7 +3,7 @@
 # QCode
 
 在手机上本地运行的智能体引擎。服务端、智能体跑在 App 自己的进程里（Node 24），界面是原生安卓程序（Kotlin / Compose）。
-不 root，不用电脑，不套 WebView——模型直连厂商 API，命令行工具链随包自带，智能体自己操作手机、编安卓 App、干活。
+不用 root，不用电脑，不套 WebView——模型直连厂商 API，命令行工具链随包自带，智能体自己操作手机、编安卓 App、干活。
 
 ![Version](https://img.shields.io/badge/version-1.7.1%20(v30)-4D6BFE?style=flat-square)
 ![Android](https://img.shields.io/badge/Android-10%2B-34A853?style=flat-square)
@@ -22,7 +22,7 @@
 
 - **手机就是服务器**——Node 24 引擎和智能体嵌在 App 进程里：不装任何东西、不租任何机器，模型直连厂商 API，自带网络就能干活。
 - **智能体在手机上编安卓 App**——`zc init` → `build` → `install`：aapt2/javac/d8/apksigner 随包（不装 JDK），改的代码当场编、当场装、当场验。Q25 真机实测全通过。
-- **护栏让它放心走**——文件范围三档 + 命令底线（灾难命令任何档位都不跑，用户同意也不跑）+ **1,570 行护栏 Rust 化**，录制回放门禁钉住每条行为（46 套件 + held-out + mutate 变异验收），kill switch 随时回 JS。
+- **护栏让它放心走**——文件范围两档 + 命令底线（灾难命令任何档位都不跑，用户同意也不跑）+ **1,570 行护栏 Rust 化**，录制回放门禁钉住每条行为（46 套件 + held-out + mutate 变异验收），kill switch 随时回 JS；Root 权限是可选开关——su 提权照检，提权不免检。
 - **它自己上手操作手机**——sshd :8022 远程驱动、LADB 式 ADB 自调试（智能体自己 dumpsys 看内存电耗）、内置浏览器控制、mihomo 代理上网。
 - **国产 ROM 上活着**——`:main` 心跳每 20s 挡 OPlus Hans 冻结器（N5 五分钟冻解闭环）+ 无任务 5 分钟闲停 + 三层空闲回收（N5 实证到秒）。
 - **配置能备份**——六存储快照：保存/恢复/删除/导出 Download（**卸载幸存**）/SAF 导入；12 份内置技能；六套主题 + 28 像素图标。
@@ -52,9 +52,10 @@ P26 尺寸（1440×1440）模拟器，浅色。同一个 APK 适配方屏/手机
 
 **引擎与护栏**
 
-- Node 24 引擎内嵌（libnode 78MB + engine.zip ~2,580 文件，sha 版本化目录 + 孤儿守卫防残留）；服务端就绪 ~340ms，NODE_COMPILE_CACHE 重启加速。
+- Node 24 引擎内嵌（libnode 78MB + engine.zip ~2,580 文件，sha 版本化目录 + 孤儿守卫防残留）；服务端就绪 ~1.2s（N5 实测 readyMs=1155），NODE_COMPILE_CACHE 重启加速。
 - 文件访问范围：仅 Download（默认）/ 整个存储。file-guard（810 行）在智能体进程里做硬墙（真实路径白名单，realpath 逐级解析符号链接）；Bash 命令是执行前检查——范围外直接拒绝并说明原因。
 - 命令底线 hardline（760 行，改编自 DSH-Android）：递归删整库/写块设备/格式化/fork 炸弹/下载内容直灌 shell……**任何档位不跑，用户同意也不跑**；root 开关下 su 剥前缀照检。
+- Root 权限（可选）：权限页开关，默认关（切换重启引擎，运行中任务会中断）。开启后智能体命令可经 su 提权执行，su 命令不再受文件访问范围限制——但护栏剥 su 前缀照检内层命令，灾难底线仍然拦截，**提权不免检**。没 root 的设备 su 不存在，开了也只是白装一道放行。
 - Rust 护栏移植：file-guard-rs（3,047 行 crate）+ hardline-rs（2,836 行）经 NDK 28.2 交叉编译成 `libzcode-guard-*.so` 进 APK；验证链 = 内容指纹 + map --check 漂移门禁 + 46 套件 + gate 12 项 + held-out + mutate + bench（offendingPath 快 6.4 倍）。
 
 **工具**

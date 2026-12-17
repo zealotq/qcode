@@ -3,7 +3,7 @@
 # QCode
 
 An agent engine that runs locally on your phone. The server and the agent run inside the App's own processes (Node 24); the UI is a native Android app (Kotlin / Compose).
-No root, no PC, no WebView — models connect directly to vendor APIs, the command-line toolchain ships inside the APK, and the agent operates the phone, builds Android apps, and does the work itself.
+No root needed, no PC, no WebView — models connect directly to vendor APIs, the command-line toolchain ships inside the APK, and the agent operates the phone, builds Android apps, and does the work itself.
 
 ![Version](https://img.shields.io/badge/version-1.7.1%20(v30)-4D6BFE?style=flat-square)
 ![Android](https://img.shields.io/badge/Android-10%2B-34A853?style=flat-square)
@@ -22,7 +22,7 @@ No root, no PC, no WebView — models connect directly to vendor APIs, the comma
 
 - **The phone is the server** — the Node 24 engine and the agent are embedded in the App's own processes: nothing to install, nothing to rent; models connect directly to vendor APIs and it works on the phone's own network.
 - **The agent builds Android apps on the phone** — `zc init` → `build` → `install`: aapt2/javac/d8/apksigner ship in the package (no JDK install); code changes are compiled, installed, and verified on the spot. Verified end-to-end on a real Q25.
-- **Guardrails let it roam** — three file-scope levels + a command floor (catastrophic commands never run at any level, even with user consent) + **1,570 lines of guardrails ported to Rust**, every behavior pinned by a record-replay gate (46 suites + held-out + mutate acceptance), with kill switches back to JS.
+- **Guardrails let it roam** — two file-scope levels + a command floor (catastrophic commands never run at any level, even with user consent) + **1,570 lines of guardrails ported to Rust**, every behavior pinned by a record-replay gate (46 suites + held-out + mutate acceptance), with kill switches back to JS; Root access is an optional switch — su elevation is still checked, elevation never exempts.
 - **It operates the phone itself** — sshd :8022 for remote driving, LADB-style ADB self-debug (the agent runs dumpsys on its own memory and battery), built-in browser control, mihomo proxy for the network.
 - **Alive on domestic ROMs** — a `:main` heartbeat blocks the OPlus Hans freezer every 20s (a five-minute freeze test on the N5 came back IDLE-ALIVE) + idle stop after 5 minutes + three-tier idle reclaim (second-accurate on the N5).
 - **Config comes back** — a six-store snapshot: save / restore / delete / export to Download (**survives uninstall**) / SAF import; 12 built-in skills; six themes + 28 pixel icons.
@@ -52,9 +52,10 @@ P26 size (1440×1440) emulator, light. The same APK fits square screens, phones,
 
 **Engine & guardrails**
 
-- The Node 24 engine is embedded (libnode 78MB + engine.zip ~2,580 files, sha-versioned directories + an orphan guard); server ready in ~340ms, NODE_COMPILE_CACHE speeds restarts.
+- The Node 24 engine is embedded (libnode 78MB + engine.zip ~2,580 files, sha-versioned directories + an orphan guard); server ready in ~1.2s (readyMs=1155, measured on the N5), NODE_COMPILE_CACHE speeds restarts.
 - File access scope: Download-only (default) / whole storage. file-guard (810 lines) is a hard wall inside the agent process (real-path whitelist, realpath resolving symlinks level by level); Bash gets a pre-execution check — out-of-scope paths are rejected with the reason stated.
 - The command floor, hardline (760 lines, adapted from DSH-Android): recursive whole-store deletion / block-device writes / formatting / fork bombs / piping decoded content into a shell… **never runs at any level, even with user consent**; with root on, su-wrapped commands are prefix-stripped and still checked.
+- Root access (optional): a permissions-page switch, default off (toggling restarts the engine and interrupts running tasks). With it on, the agent's commands can run through su for elevation, and su commands are no longer bound by the file-access scope — but the guardrails strip the su prefix and still check the inner command, and the catastrophic-command floor still blocks: **elevation never exempts a check**. On a device without root, su doesn't exist and the switch is just a harmless no-op.
 - The Rust guardrail port: file-guard-rs (3,047-line crate) + hardline-rs (2,836) cross-compiled by NDK 28.2 into `libzcode-guard-*.so` in the APK; verification chain = content fingerprints + map --check drift gate + 46 suites + a 12-check gate + held-out + mutate + bench (offendingPath 6.4× faster).
 
 **Tools**
