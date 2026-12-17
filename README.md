@@ -12,7 +12,7 @@
 ![Root](docs/badges/root.png)
 ![License](docs/badges/license.png)
 
-**[下载 APK](https://github.com/zealotq/qcode/releases/tag/v30)** · **[快速开始](#快速开始)** · **[功能](#能做什么)** · **[架构](#架构)** · **[从源码构建](#开发者)** · **[English](README.en.md)**
+**[下载 APK](https://github.com/zealotq/qcode/releases/tag/v31)** · **[快速开始](#快速开始)** · **[功能](#能做什么)** · **[架构](#架构)** · **[从源码构建](#开发者)** · **[English](README.en.md)**
 
 </div>
 
@@ -83,7 +83,7 @@ P26 尺寸（1440×1300）模拟器，v30 实捕。同一个 APK 适配方屏/�
 
 ## 快速开始
 
-1. 从 [Release v30](https://github.com/zealotq/qcode/releases/tag/v30) 下载 APK 侧载（arm64，Android 10+；debug 签名——同钥匙覆盖安装不丢数据）。
+1. 从 [Release v31](https://github.com/zealotq/qcode/releases/tag/v31) 下载 APK 侧载（arm64，Android 10+；debug 签名——同钥匙覆盖安装不丢数据）。
 2. 设置 → 权限 → 开「所有文件访问」→ 选文件范围（默认仅 Download）。
 3. 设置 → 模型供应商：接 OpenAI 兼容端点（本地网关或厂商 API）；本地模型也可用 env 预置（`ZCODE_QWEN_BASE_URL / API_KEY / MODEL`，不设则跳过）。
 4. 直接派活。用到哪项权限，App 会引导你开。控制系三件的开关都在权限页：SSH 服务器（:8022）、ADB 自调试（首次在系统「无线调试」里配对一次）、Root 权限。
@@ -224,7 +224,7 @@ docs/          01 决策 / 02 架构 / 03 构建 / 04 编年史 / 05 计划 / 06
 
 **但 QCode 走的是不同的方向——控制系 agent。** 涂鸦两线把手机变成开发机；QCode 把手机交给智能体控制：护栏让它放心走、sshd/ADB 让它自己上手、浏览器与 mihomo 让它自己上网、心跳与回收让它在国产 ROM 上活着；工具链也换成直接用 Termux 40 包重打包（228 链接，不再自编）。
 
-- **TANGZHUO12**——涂鸦zcode 两线作者，QCode 的来源与视觉原点（涂鸦皮肤一代：LibTV 图标/站酷字体/马克笔高亮）；补丁 0001/0002/0003 源头；LICENSE 版权人。
+- **TANGZHUO12**——涂鸦zcode 两线作者，QCode 的来源与视觉原点（涂鸦皮肤一代：LibTV 图标/站酷字体/马克笔高亮）；补丁 0001/0002/0003 源头。
 - **AIMI_Lab**——方向与拍板、真机设备史（Q25/P26/N5/AINOTE/Thor）、分发、docs/01 的 56 条决策语料。
 - **zai-org/ZCode**（Apache-2.0）——上游引擎：服务端、智能体、CLI 与桌面界面；中文语言包与 lucide 图标。
 - **jackwener/DSH-Android**（MIT，★1,184）——进程范式（android-env/EngineInstaller/boot-journal）+ hardline 底本 + Node/bash 预编译产物。
@@ -243,7 +243,8 @@ docs/          01 决策 / 02 架构 / 03 构建 / 04 编年史 / 05 计划 / 06
 - **1.2 → 1.5.2**：dock 界面重做 + 原厂主题、一 APK 多形态、裸命令修复、机上编安卓、内置 Python/pnpm/git/read_document、命令底线、前端工具链——[docs/07](docs/07-版本志.md)。
 - **1.6**（12-09~12）：定名 QCode + 全面 QCode 化、28 像素图标、Eink 动画、ADB 多设备、模块化 + 安全模式、ssh-bridge。
 - **1.7.0**（12-12~14）：LuxiInfer NPU 时代（七层修复链）→ revert 回 mihomo 集成版（v24）。
-- **1.7.1 / v30**（12-15，最后版本）：Rust 护栏化 + NDK 交叉编译、心跳冻解（N5 闭环）、配置备份、终端风像素图标、文案规范化、速度/电耗/内存终审。全量 [docs/04](docs/04-进度日志.md)。
+- **1.7.1 / v30**（12-15）：Rust 护栏化 + NDK 交叉编译、心跳冻解（N5 闭环）、配置备份、终端风像素图标、文案规范化、速度/电耗/内存终审。全量 [docs/04](docs/04-进度日志.md)。
+- **1.7.2 / v31**（12-17，最后版本）：模拟器翻译层 env 兜底（engine-env.json）、「暂时跳过」壳侧标志、README 全面重写（控制系三件套/术语表/23 张实捕截图/徽章本地化）。
 
 ## 声明
 
@@ -251,7 +252,7 @@ QCode 是社区项目，基于 [ZCode](https://github.com/zai-org/ZCode)（Apach
 
 ## 许可证
 
-[MIT](LICENSE)（© 2026 TANGZHUO12）。内置第三方组件（Node.js、ZCode、mihomo、Chaquopy、Termux 包、bash、aapt2 工具链等）遵循各自的许可证，清单见 [docs/licenses/第三方程序.md](docs/licenses/第三方程序.md)。
+[MIT](LICENSE)（© 2026 zealotq）。内置第三方组件（Node.js、ZCode、mihomo、Chaquopy、Termux 包、bash、aapt2 工具链等）遵循各自的许可证，清单见 [docs/licenses/第三方程序.md](docs/licenses/第三方程序.md)。
 
 ## 文档
 

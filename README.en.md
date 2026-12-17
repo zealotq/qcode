@@ -12,7 +12,7 @@ No root needed, no PC, no WebView — models connect directly to vendor APIs, th
 ![Root](docs/badges/root.png)
 ![License](docs/badges/license.png)
 
-**[Download APK](https://github.com/zealotq/qcode/releases/tag/v30)** · **[Quick Start](#quick-start)** · **[Features](#what-it-can-do)** · **[Architecture](#architecture)** · **[Build from Source](#developer)** · **[简体中文](README.md)**
+**[Download APK](https://github.com/zealotq/qcode/releases/tag/v31)** · **[Quick Start](#quick-start)** · **[Features](#what-it-can-do)** · **[Architecture](#architecture)** · **[Build from Source](#developer)** · **[简体中文](README.md)**
 
 </div>
 
@@ -83,7 +83,7 @@ P26 size (1440×1300) emulator, captured from v30. The same APK fits square scre
 
 ## Quick Start
 
-1. Download the APK from [Release v30](https://github.com/zealotq/qcode/releases/tag/v30) and sideload it (arm64, Android 10+; debug-signed — an overlay install with the same key preserves data).
+1. Download the APK from [Release v31](https://github.com/zealotq/qcode/releases/tag/v31) and sideload it (arm64, Android 10+; debug-signed — an overlay install with the same key preserves data).
 2. Settings → Permissions → enable "all files access" → pick the file scope (default: Download only).
 3. Settings → model providers: any OpenAI-compatible endpoint (local gateway or vendor API); a local model can also be preset via env (`ZCODE_QWEN_BASE_URL / API_KEY / MODEL` — unset, the preset is skipped).
 4. Put it to work. Each capability guides you to its permission when first used. The trio's switches all live on the permissions page: SSH server (:8022), ADB self-debug (pairs once in the system's "wireless debugging"), and Root access.
@@ -224,7 +224,7 @@ Full tables: [docs/02](docs/02-架构设计.md).
 
 **But QCode heads a different way — a control-oriented agent.** The Tuya lines turned the phone into a development machine; QCode hands the phone to the agent to control: guardrails let it roam, sshd/ADB let it operate itself, browser and mihomo let it browse itself, heartbeat and reclaim keep it alive on domestic ROMs; the toolchain switched to repackaged Termux packages (40 packages, 228 links — no more self-building).
 
-- **TANGZHUO12** — the author of the two Tuya ZCode lines: QCode's origin and visual starting point (the doodle-skin generation: LibTV icons, the zcool font, marker highlights); patches 0001/0002/0003 originate there; the LICENSE copyright holder.
+- **TANGZHUO12** — the author of the two Tuya ZCode lines: QCode's origin and visual starting point (the doodle-skin generation: LibTV icons, the zcool font, marker highlights); patches 0001/0002/0003 originate there.
 - **AIMI_Lab** — direction and final decisions, the real-device history (Q25/P26/N5/AINOTE/Thor), distribution, and the 56 decisions in docs/01.
 - **zai-org/ZCode** (Apache-2.0) — the upstream engine: server, agent, CLI, desktop UI; the Chinese language packs and lucide icons.
 - **jackwener/DSH-Android** (MIT, ★1,184) — the process paradigm (android-env / EngineInstaller / boot-journal) + hardline's source text + prebuilt Node/bash.
@@ -243,7 +243,8 @@ Full tables: [docs/02](docs/02-架构设计.md).
 - **1.2 → 1.5.2**: the dock UI redo + stock themes, one APK many form factors, bare-command fixes, on-device APK building, built-in Python/pnpm/git/read_document, the command floor, the frontend toolchain — [docs/07](docs/07-版本志.md).
 - **1.6** (12-09~12): named QCode + full rebranding, 28 pixel icons, Eink animations, ADB multi-device, modularization + safe mode, ssh-bridge.
 - **1.7.0** (12-12~14): the LuxiInfer NPU era (a seven-layer fix chain) → reverted to the mihomo-integrated build (v24).
-- **1.7.1 / v30** (12-15, final): the Rust guardrail port + NDK cross-compilation, freeze-busting heartbeat (N5 closed loop), config backup, terminal-style pixel icons, copy normalization, and the speed/power/memory final review. Full: [docs/04](docs/04-进度日志.md).
+- **1.7.1 / v30** (12-15): the Rust guardrail port + NDK cross-compilation, freeze-busting heartbeat (N5 closed loop), config backup, terminal-style pixel icons, copy normalization, and the speed/power/memory final review. Full: [docs/04](docs/04-进度日志.md).
+- **1.7.2 / v31** (12-17, final): the emulator translation-layer env fallback (engine-env.json), the shell-side skip-login flag, and the full README rewrite (control trio, terminology, 23 captured screenshots, local badges).
 
 ## Disclaimer
 
@@ -251,7 +252,7 @@ QCode is a community project built on the [ZCode](https://github.com/zai-org/ZCo
 
 ## License
 
-[MIT](LICENSE) (© 2026 TANGZHUO12). The bundled third-party components (Node.js, ZCode, mihomo, Chaquopy, Termux packages, bash, the aapt2 toolchain, …) follow their own licenses; full list: [docs/licenses/第三方程序.md](docs/licenses/第三方程序.md).
+[MIT](LICENSE) (© 2026 zealotq). The bundled third-party components (Node.js, ZCode, mihomo, Chaquopy, Termux packages, bash, the aapt2 toolchain, …) follow their own licenses; full list: [docs/licenses/第三方程序.md](docs/licenses/第三方程序.md).
 
 ## Documentation
 
