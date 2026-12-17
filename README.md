@@ -30,8 +30,8 @@
 ## 系谱
 
 - **zai-org/ZCode**（Apache-2.0，v4.2.0 @ `82a618d4`）= 上游引擎。**QCode = ZCode 引擎（构建期打五补丁）+ 原生安卓壳**——引擎是上游的，壳和工具链是 QCode 的。
-- **涂鸦zcode 两线**（**TANGZHUO12**，MIT）= 安卓 ZCode「本地派」头部：方屏线 [`zcode-P26`](https://github.com/TANGZHUO12/zcode-P26)（v1.3→v1.5.7）+ 竖屏线 [`zcode-android`](https://github.com/TANGZHUO12/zcode-android)（v1.3→1.6.2）。调研实证：**本地派里只有涂鸦两线做到「原生界面 + 不 root + 不依赖开发者模式 + 真工具链」**。
-- **erhai 交接**（2026-12-08）= 血统入口：erhai 设备带着方屏线 clone 交接进 master——本仓名 `zcode-P26`、LICENSE 版权人 TANGZHUO12、erhai.bundle 都是这段的实物。QCode 从方屏线继续演化：1.2 两线合并 → 涂鸦zcode 品牌 → 原厂主题 → 全面 QCode 化 → v30。
+- **涂鸦zcode 两线**（**TANGZHUO12**，MIT）= 安卓 ZCode「本地派」头部：方屏线 [`zcode-P26`](https://github.com/TANGZHUO12/zcode-P26)（v1.3→v1.5.7）+ 竖屏线 [`zcode-android`](https://github.com/TANGZHUO12/zcode-android)（v1.3→1.6.2）。调研实证：**本地派里只有涂鸦两线做到「原生界面 + 不 root + 不依赖开发者模式 + 真工具链」**——工具链是两线自带的，不走 Termux（竖屏线的 git 2.56 都是 `build-git.py` 自编的）。
+- **erhai 交接**（2026-12-08）= 血统入口：erhai 设备带着方屏线 clone 交接进 master——本仓名 `zcode-P26`、LICENSE 版权人 TANGZHUO12、erhai.bundle 都是这段的实物。QCode 从方屏线继续演化：1.2 两线合并 → 涂鸦zcode 品牌 → 原厂主题 → 全面 QCode 化 → v30。**继承涂鸦的血统，走不同的方向——控制系 agent**：涂鸦两线把手机变成开发机（工具链自带）；QCode 把手机交给智能体控制——护栏让它放心走（文件三档 + 命令底线 + Rust 录制回放）、sshd/ADB 自调试让它自己上手、浏览器控制与 mihomo 代理让它自己上网、心跳保活与三层回收让它在国产 ROM 上活着；工具链也换成直接用 Termux 40 包重打包（228 链接，不再自编）。
 - **DSH-Android**（jackwener，★1,184，MIT）= 进程范式与预编译产物来源（android-env / EngineInstaller / boot-journal 安全模式 / **hardline 底本** / Node+bash 预编译）。权限分区照「涂鸦版 DSH」。
 - **qcode-lite**（姊妹项目）= Rust 移植轨：rpi 内核替 node 引擎、五个 MCP 改 cdylib 插件、Chaquopy 移出。2026-12-16 拆成独立仓（`com.qcode.lite`，与 QCode 并装）。**主线 = node 引擎世代（本仓）；lite = Rust 引擎世代。**
 
@@ -43,7 +43,7 @@
 - **文件访问范围**——仅 Download（默认）/ 整个存储两档。file-guard.cjs（810 行）在智能体进程里做硬墙（真实路径白名单，realpath 逐级解析符号链接）；Bash 命令是执行前检查——范围外路径直接拒绝并说明原因；Python 侧审计钩子同套；拦截落 `file-guard.log`。
 - **命令底线**——hardline.cjs（760 行，改编自 DSH-Android）：灾难命令白名单外**任何档位不跑，用户同意也不跑**；上游快照是 base64+eval 的，底线解出字面量查内容；root 开关下 su 剥前缀照检。
 - **Rust 护栏移植**——file-guard-rs（3,047 行 crate）+ hardline-rs（2,836 行）+ builtin-skills-rs：NDK 28.2 交叉编译成 `libzcode-guard-*.so` 进 APK。验证链 = 内容指纹 + map --check 漂移门禁 + 46 套件 + gate 12 项 + held-out + mutate + bench；kill switch 随时回 JS。
-- **内置命令行**——Termux 40 包（bash 补丁版/git/rg/curl/openssh+sshd/adb/fastboot/htop/jq/tmux/strace/nano/coreutils…）改名 `lib*.so` 进 jniLibs，`files/bin` 228 链接；系统 toybox 兜底；不引入 BusyBox。
+- **内置命令行**——Termux 40 包（bash 补丁版/git/rg/curl/openssh+sshd/adb/fastboot/htop/jq/tmux/strace/nano/coreutils…）改名 `lib*.so` 进 jniLibs，`files/bin` 228 链接——涂鸦两线时代工具链自编，QCode 直接用 Termux 包重打包；系统 toybox 兜底；不引入 BusyBox。
 - **在手机上编安卓 App**——`zc init/build/install` + aapt2/javac(ECJ)/d8/apksigner 随包（30MB）；签名密钥首启生成；「安装自己编出来的 App」单独权限。范围：纯 Java 8 + XML 工程；前端工具（vite/vitest/tsc）走 pnpm + 原生包闸门。
 - **内置 Python**——Chaquopy CPython 3.12 独立 `:python` 进程（60s 默认/300s 上限/512MB 杀）。预装 requests/PyYAML/openpyxl/dateutil/black/isort/pyflakes/pycodestyle/mccabe/Pillow。
 
