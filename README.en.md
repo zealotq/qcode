@@ -3,7 +3,7 @@
 # QCode
 
 An agent engine that runs locally on your phone. The server and the agent run inside the App's own processes (Node 24); the UI is a native Android app (Kotlin / Compose).
-No root, no Termux, no WebView — models connect directly to vendor APIs, and the agent operates the phone, builds Android apps, and does the work itself.
+No root, no PC, no WebView — models connect directly to vendor APIs, the command-line toolchain ships inside the APK, and the agent operates the phone, builds Android apps, and does the work itself.
 
 ![Version](https://img.shields.io/badge/version-1.7.1%20(v30)-4D6BFE?style=flat-square)
 ![Android](https://img.shields.io/badge/Android-10%2B-34A853?style=flat-square)
@@ -98,6 +98,15 @@ P26 size (1440×1440) emulator, light. The same APK fits square screens, phones,
 - Everything executable is a `lib*.so` in nativeLibraryDir (W^X), linked from `files/bin`.
 
 Details: [docs/02-架构设计.md](docs/02-架构设计.md).
+
+## Terminology
+
+- **Tuya ZCode (涂鸦zcode)** — TANGZHUO12's two Android-ZCode lines (square-screen / portrait); the origin of QCode. See [Lineage & acknowledgments](#lineage--acknowledgments).
+- **ZCode** — the [zai-org](https://github.com/zai-org/ZCode) upstream engine: server, agent, CLI, desktop UI (Apache-2.0). QCode doesn't fork it; the source is cloned and five patches apply at build time.
+- **DSH-Android** — [jackwener](https://github.com/jackwener/DSH-Android)'s "Node in an app process" paradigm (★1,184): the process model the QCode shell follows, plus the hardline base text.
+- **Termux's 40 packages** — QCode's command-line toolchain: 40 Termux packages renamed `lib*.so` into jniLibs with 228 links in `files/bin` — **no Termux app to install**.
+- **Guardrails** — two layers: file-guard (file-scope hard wall; 810 JS lines / 3,047 Rust lines) and hardline (command floor; 760 JS lines / 2,836 Rust lines).
+- **QCode** — this project: the control-oriented agent built on the above (the phone handed to the agent to control).
 
 ## Requirements
 

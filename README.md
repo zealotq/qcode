@@ -3,7 +3,7 @@
 # QCode
 
 在手机上本地运行的智能体引擎。服务端、智能体跑在 App 自己的进程里（Node 24），界面是原生安卓程序（Kotlin / Compose）。
-不 root，不用 Termux，不套 WebView——模型直连厂商 API，智能体自己操作手机、编安卓 App、干活。
+不 root，不用电脑，不套 WebView——模型直连厂商 API，命令行工具链随包自带，智能体自己操作手机、编安卓 App、干活。
 
 ![Version](https://img.shields.io/badge/version-1.7.1%20(v30)-4D6BFE?style=flat-square)
 ![Android](https://img.shields.io/badge/Android-10%2B-34A853?style=flat-square)
@@ -98,6 +98,15 @@ P26 尺寸（1440×1440）模拟器，浅色。同一个 APK 适配方屏/手机
 - 一切可执行的都是 nativeLibraryDir 里的 `lib*.so`（W^X），`files/bin` 建链接。
 
 细节：[docs/02-架构设计.md](docs/02-架构设计.md)。
+
+## 术语表
+
+- **涂鸦zcode**——TANGZHUO12 的安卓 ZCode 两线（方屏/竖屏），QCode 的来源。见[系谱与致谢](#系谱与致谢)。
+- **ZCode**——[zai-org](https://github.com/zai-org/ZCode) 上游引擎：服务端、智能体、CLI 与桌面界面（Apache-2.0）。QCode 不 fork，源码 clone + 五补丁构建期打上。
+- **DSH-Android**——[jackwener](https://github.com/jackwener/DSH-Android) 的「Node 进 App 进程」范式（★1,184）：QCode 壳跟随的进程模型 + hardline 底本。
+- **Termux 40 包**——QCode 的命令行工具链：Termux 的 40 个包改名 `lib*.so` 进 jniLibs、`files/bin` 建 228 链接——**不用装 Termux App**。
+- **护栏**——两层：file-guard（文件范围硬墙，JS 810 行 / Rust 3,047 行）与 hardline（命令底线，JS 760 行 / Rust 2,836 行）。
+- **QCode**——本项目：建立在这些之上的控制系 agent（手机交给智能体控制）。
 
 ## 系统要求
 
